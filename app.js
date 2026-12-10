@@ -1,0 +1,536 @@
+{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=$('#app');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ── 저장 (이 브라우저에만) ── */
+let store={p:{}};
+try{store=JSON.parse(localStorage.getItem('algo-notes-v1'))||store}catch(e){}
+const save=()=>{try{localStorage.setItem('algo-notes-v1',JSON.stringify(store))}catch(e){}};
+const prog=id=>store.p[id]||(store.p[id]={tr:0,ck:[]});
+
+/* ── 순서 ── */
+const SEQ=[];CHAPTERS.forEach(c=>{c.probs.forEach(p=>SEQ.push(p));if(c.extra)SEQ.push(c.extra)});
+const chOf=id=>CHAPTERS.find(c=>c.probs.includes(id)||c.extra===id);
+const EXTRA={mst:'Prim vs Kruskal 개념',topo:'작업 순서 집중 (위상 정렬)'};
+const titleOf=id=>EXTRA[id]||P[id].title;
+const isStar=id=>CHAPTERS.some(c=>c.star===id);
+
+/* ── 정리용 레지스트리 ── */
+let ROs=[],timers=[],keyH=null;
+function cleanup(){LIVE.forEach(g=>g.destroy());ROs.forEach(r=>r.disconnect());ROs=[];timers.forEach(clearInterval);timers=[];keyH=null}
+function fig(el,draw){const ro=new ResizeObserver(()=>draw());ro.observe(el);ROs.push(ro);draw();return draw}
+document.addEventListener('keydown',e=>{if(!keyH)return;const t=e.target;if(t.closest&&t.closest('input,textarea,select'))return;keyH(e)});
+
+/* ── 코드 하이라이트 ── */
+const KW=new Set('int bool char void long const struct return for while if else continue break using namespace auto true false size_t explicit operator nullptr sizeof'.split(' '));
+const TY=new Set('vector pair queue priority_queue greater Edge UnionFind std'.split(' '));
+const TOK=/\/\/.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_]\w*|\d+|::|->|<<|>>|<=|>=|==|!=|&&|\|\||\+\+|--|\+=|-=|\*=|\/=|\s+|./g;
+const toks=l=>l.match(TOK)||[];
+function hl(line){if(/^\s*#/.test(line))return`<span class="pp">${esc(line)}</span>`;const t=toks(line);
+ return t.map((w,i)=>{if(/^\s+$/.test(w))return w;let c='';if(w[0]==='"'||w[0]==="'")c='st';else if(/^\d/.test(w))c='nu';else if(KW.has(w))c='kw';else if(TY.has(w))c='ty';else if(/^[A-Za-z_]/.test(w)){let j=i+1;while(j<t.length&&/^\s+$/.test(t[j]))j++;if(t[j]==='(')c='fn'}return c?`<span class="${c}">${esc(w)}</span>`:esc(w)}).join('')}
+const linesOf=p=>p._lines||(p._lines=p.code.split('\n'));
+function matchSet(lines,pats){const s=new Set();if(!pats)return s;const ps=pats.split('§').filter(Boolean);lines.forEach((l,i)=>{if(ps.some(p=>l.includes(p)))s.add(i)});return s}
+function codeHTML(lines,hi,a=0,b=lines.length-1){let s='';for(let i=a;i<=b;i++)s+=`<div class="cl${hi&&hi.has(i)?' hi':''}" data-i="${i}"><i>${i+1}</i><span>${hl(lines[i])||' '}</span></div>`;return`<div class="code">${s}</div>`}
+function chunksOf(p){if(p._ch)return p._ch;const L=linesOf(p);const st=[];let from=0;
+ p.chunks.forEach(([pat,t,d])=>{let i=from;while(i<L.length&&!L[i].includes(pat))i++;if(i>=L.length)i=from;st.push({a:i,t,d});from=i+1});
+ st.forEach((c,k)=>{let b=(k+1<st.length?st[k+1].a:L.length)-1;let a=c.a;while(b>a&&!L[b].trim())b--;c.b=b});return p._ch=st}
+
+/* ── 글자 폭 추정 / 줄바꿈 ── */
+function tw(s,fs=14){let w=0;for(const c of String(s))w+=/[가-힣ㄱ-ㅎ①-⑩·→↑↓−]/.test(c)?fs*1.0:/[A-Z0-9]/.test(c)?fs*.64:c===' '?fs*.3:fs*.56;return w}
+function wrap(s,max,fs){const out=[];let cur='';for(const w of s.split(' ')){const t=cur?cur+' '+w:w;if(tw(t,fs)<=max||!cur)cur=t;else{out.push(cur);cur=w}}if(cur)out.push(cur);return out}
+const ek=(a,b)=>a+'-'+b;
+
+/* ── 곡선 간선 공통 ── */
+function curve(x1,y1,x2,y2,bend){const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;return{cx:(x1+x2)/2+nx*bend*len,cy:(y1+y2)/2+ny*bend*len,nx,ny,len}}
+function clipBox(b,tx,ty){const cx=b.x+b.w/2,cy=b.y+b.h/2,dx=tx-cx,dy=ty-cy;const s=Math.min(dx?(b.w/2+3)/Math.abs(dx):1e9,dy?(b.h/2+3)/Math.abs(dy):1e9);return[cx+dx*s,cy+dy*s]}
+function arrow(x,y,fx,fy,cls){const a=Math.atan2(y-fy,x-fx),s=9;const p=[[x,y],[x-s*Math.cos(a-.42),y-s*Math.sin(a-.42)],[x-s*Math.cos(a+.42),y-s*Math.sin(a+.42)]];return`<polygon class="ah ${cls}" points="${p.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}"/>`}
+function edgeSVG(A,B,bend,cls,dir,label,lcls){const a=[A.x+A.w/2,A.y+A.h/2],b=[B.x+B.w/2,B.y+B.h/2];const c=curve(a[0],a[1],b[0],b[1],bend);
+ const p1=clipBox(A,c.cx,c.cy),p2=clipBox(B,c.cx,c.cy);let s=`<g class="eg ${cls}"><path d="M${p1[0].toFixed(1)},${p1[1].toFixed(1)} Q${c.cx.toFixed(1)},${c.cy.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}"/>`;
+ if(dir)s+=arrow(p2[0],p2[1],c.cx,c.cy,cls);s+='</g>';
+ const seg=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]);
+ if(label!=null&&label!==''&&seg>=64){const mx=.25*p1[0]+.5*c.cx+.25*p2[0],my=.25*p1[1]+.5*c.cy+.25*p2[1];const sg=bend<0?-1:1;let ox=c.nx*sg,oy=c.ny*sg;if(!bend&&oy>0){ox=-ox;oy=-oy}
+  s+=`<text class="elab ${lcls||''}" x="${(mx+ox*12).toFixed(1)}" y="${(my+oy*12+4).toFixed(1)}" text-anchor="middle">${esc(label)}</text>`}
+ return s}
+
+/* ── 예제 그래프 ── */
+function drawGraph(el,G,h,o={}){h=h||{};const W=el.clientWidth||480,H=el.clientHeight||320,px=40,pt=44,pb=44;
+ const lab=o.labels||{};const nb={};
+ for(let i=1;i<=G.n;i++){if(!G.pos[i])continue;const t=String(lab[i]||i),w=Math.max(36,tw(t,14)+20),x=px+G.pos[i][0]*(W-2*px),y=pt+G.pos[i][1]*(H-pt-pb);nb[i]={x:x-w/2,y:y-17,w,h:34,t,cx:x,cy:y}}
+ const S=k=>new Set(h[k]||[]),on=S('on'),cur=S('cur'),eon=S('eon'),ecur=S('ecur'),ebad=S('ebad'),ecand=S('ecand');
+ const keys=new Set(G.E.map(e=>ek(e[0],e[1])));let es='',top='';
+ G.E.forEach(e=>{const[a,b,w,kind]=e;const dir=G.dir&&kind!=='road';const has=s=>s.has(ek(a,b))||(!dir&&s.has(ek(b,a)));
+  let cls=has(ecur)?'cur':has(eon)?'on':has(ebad)?'bad':has(ecand)?'cand':'';if(kind==='worm')cls+=' worm';
+  const rev=keys.has(ek(b,a))?.2:0;const L=o.elabel?o.elabel(e,cls):(w!==undefined?String(w):'');
+  const s=edgeSVG(nb[a],nb[b],rev,cls,dir,L,cls);if(cls.trim()&&cls!=='cand')top+=s;else es+=s});
+ let ns='';for(const i in nb){const b=nb[i];const c=cur.has(+i)?'cur':S('tgt').has(+i)?'tgt':on.has(+i)?'on':S('inq').has(+i)?'inq':'';
+  ns+=`<g class="gn ${c}${o.click?' clk':''}" data-n="${i}"${o.click?' tabindex="0" role="button"':''}><rect x="${b.x.toFixed(1)}" y="${b.y}" width="${b.w.toFixed(1)}" height="34" rx="17"/><text x="${b.cx.toFixed(1)}" y="${b.cy+5}" text-anchor="middle">${esc(b.t)}</text>`;
+  if(h.tags&&h.tags[i]!=null){const up=G.pos[i][1]>=.3;ns+=`<text class="gtag" x="${b.cx.toFixed(1)}" y="${up?b.y-8:b.y+34+17}" text-anchor="middle">${esc(h.tags[i])}</text>`}ns+='</g>'}
+ setSVG(el,`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g>${es}</g><g>${top}</g><g>${ns}</g></svg>`)}
+
+/* ── 트리 그림 ── */
+function drawTree(el,items,links){const W=el.clientWidth||480,H=el.clientHeight||300,pad=26,pt=34,pb=40;
+ const nc=Math.max(1,...items.map(n=>n.col+1)),md0=Math.max(0,...items.map(n=>n.depth)),md=Math.max(1,md0);const cw=(W-2*pad)/nc,r=Math.max(11,Math.min(18,cw/2-3));
+ const pos={};items.forEach(n=>pos[n.id]=[pad+(n.col+.5)*cw,md0?pt+n.depth*(H-pt-pb)/md:H/2-10]);
+ let ls='',ns='';links.forEach(([a,b,c])=>{const A=pos[a],B=pos[b];if(!A||!B)return;ls+=`<line class="tl ${c||''}" x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}"/>`});
+ items.forEach(n=>{const[x,y]=pos[n.id];ns+=`<g class="tn ${n.cls||''}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/><text x="${x.toFixed(1)}" y="${(y+5).toFixed(1)}" text-anchor="middle" font-size="${r<15?13:14}">${esc(n.l)}</text>`+(n.tag!=null?`<text class="ttag" x="${x.toFixed(1)}" y="${(y+r+16).toFixed(1)}" text-anchor="middle">${esc(n.tag)}</text>`:'')+(n.badge!=null?`<text class="tbadge" x="${(x+r+3).toFixed(1)}" y="${(y-r+4).toFixed(1)}">${esc(n.badge)}</text>`:'')+'</g>'});
+ setSVG(el,`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${ls}${ns}</svg>`)}
+function leafLayout(nodes,kidsOf,roots){const out=[];let c=0;const go=(id,d)=>{const k=kidsOf(id);if(!k.length){out.push({id,col:c++,depth:d});return c-1}const cs=k.map(x=>go(x,d+1));const col=(cs[0]+cs[cs.length-1])/2;out.push({id,col,depth:d});return col};roots.forEach(r=>go(r,0));return out}
+function binLayout(root,L,R){const out=[];let c=0;const go=(id,d)=>{if(id==null)return;go(L(id),d+1);out.push({id,col:c++,depth:d});go(R(id),d+1)};go(root,0);return out}
+
+/* ── 시각화: 표의 한 줄 상태 ── */
+function drawVis(el,sim,row,extra){const v=sim.vis,h=row?row.hl:{};
+ if(v.type==='graph')return drawGraph(el,v.g,h,{labels:v.labels});
+ if(v.type==='rtree'){const nd=v.nodes,kids=id=>nd.filter(n=>n.p===id).map(n=>n.id);const path=new Set(h.path||[]),done=new Set(h.done||[]);const ord={};(h.done||[]).forEach((id,i)=>ord[id]=i+1);
+  const lay=leafLayout(nd,kids,[0]).map(q=>{const n=nd[q.id];return{...q,l:n.l,cls:q.id===h.node?'cur':path.has(q.id)?'on':done.has(q.id)?'done':'',tag:ord[q.id]!=null?'#'+ord[q.id]:null}});
+  return drawTree(el,lay,nd.filter(n=>n.p>=0).map(n=>[n.p,n.id,path.has(n.id)?'on':'']))}
+ if(v.type==='btree'){const T=v.T;const ch=x=>x&&x!=='.'?x:null;const ord={};(h.order||[]).forEach((x,i)=>ord[x]=i+1);
+  const lay=binLayout('A',x=>ch(T[x][0]),x=>ch(T[x][1])).map(q=>({...q,l:q.id,badge:ord[q.id],cls:ord[q.id]===1?'cur':''}));const links=[];Object.keys(T).forEach(x=>T[x].forEach(c=>{if(c!=='.')links.push([x,c])}));return drawTree(el,lay,links)}
+ if(v.type==='heap'){const arr=h.arr||[],n=arr.length;if(!n){el.innerHTML='<p class="empty">힙이 비어 있다 (hn = 0)</p>';return}const t=new Set(h.touch||[]);
+  const lay=binLayout(1,i=>2*i<=n?2*i:null,i=>2*i+1<=n?2*i+1:null).map(q=>({...q,l:String(arr[q.id-1]),tag:'['+q.id+']',cls:t.has(q.id)?'on':''}));
+  const links=[];for(let i=2;i<=n;i++)links.push([i>>1,i,t.has(i)&&t.has(i>>1)?'on':'']);return drawTree(el,lay,links)}
+ if(v.type==='forest'){const par=h.par||[],n=v.n,ids=[];for(let i=1;i<=n;i++)ids.push(i);const roots=ids.filter(i=>par[i]===i);const kids=id=>ids.filter(i=>par[i]===id&&i!==id);const cur=new Set(h.cur||[]);
+  const lay=leafLayout(ids,kids,roots).map(q=>({...q,l:String(q.id),cls:cur.has(q.id)?'cur':par[q.id]===q.id?'root':''}));return drawTree(el,lay,ids.filter(i=>par[i]!==i).map(i=>[par[i],i]))}
+ if(v.type==='board'){const n=v.n,qc=h.qc||[],[cr,cc]=h.cur||[-1,-1];let s='<div class="board" style="--n:'+n+'">';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const q=qc[r]===c&&r<qc.length;const isCur=r===cr&&c===cc;s+=`<div class="sq${(r+c)%2?' dk':''}${isCur?(h.ok?' ok':' no'):''}">${q?'♛':''}</div>`}
+  el.innerHTML=s+'</div>'+(h.cur?`<p class="bcap">queen_col = [${qc.map((x,i)=>i<=cr?x:'').join(', ')}]</p>`:'');return}}
+
+/* ── 배열 칸 보기: 표의 열 이름 name[i]를 배열로 묶어 단계마다 보여 준다 ── */
+function arrInfo(sim){const arrs={},order=[],sc=[];sim.cols.forEach((c,i)=>{if(i===0)return;const m=c.match(/^(\w+)\[(\d+)\]$/);if(m){if(!arrs[m[1]]){arrs[m[1]]=[];order.push(m[1])}arrs[m[1]].push({i,idx:+m[2]})}else sc.push(i)});return{arrs,order,sc}}
+function drawArrays(el,sim,r,shown){if(!el)return;const A=arrInfo(sim),R=sim.rows[r],Pv=r>0?sim.rows[r-1]:null;if(!R){el.innerHTML='';return}
+ const val=c=>shown(r,c)?String(R.c[c]):'?',chg=c=>Pv&&String(Pv.c[c])!==String(R.c[c]);let pick=null;
+ A.sc.forEach(c=>{if(/꺼낸|^x$/.test(sim.cols[c])&&shown(r,c)){const n=parseInt(R.c[c]);if(!isNaN(n))pick=n}});
+ let h=`<p class="eyebrow">이 단계의 배열 · 값 <span class="lg"><i class="chg"></i>방금 바뀜${pick!=null?' <i class="pick"></i>지금 처리':''}</span></p>`;
+ A.order.forEach(nm=>{h+=`<div class="arow"><span class="aname">${esc(nm)}[ ]</span><div class="acells">${A.arrs[nm].map(o=>`<div class="ac${chg(o.i)?' chg':''}${pick===o.idx?' pick':''}"><i>${o.idx}</i><b>${esc(val(o.i))}</b></div>`).join('')}</div></div>`});
+ A.sc.forEach(c=>{const nm=sim.cols[c],v=val(c);if(/큐|PQ/.test(nm)){const it=v==='?'?['?']:v.trim()?v.trim().split(/\s+/):[];h+=`<div class="arow"><span class="aname">${esc(nm)}</span><div class="aq${chg(c)?' chg':''}">${it.length?it.map(x=>`<span>${esc(x)}</span>`).join(''):'<em>비어 있음</em>'}</div></div>`}
+  else h+=`<div class="arow"><span class="aname">${esc(nm)}</span><span class="aval${chg(c)?' chg':''}">${esc(v)||'—'}</span></div>`});
+ el.innerHTML=h}
+
+/* ── 정답 비교 ── */
+function norm(v){v=String(v==null?'':v).trim().toLowerCase().replace(/->|→|[(),\[\]{}]/g,' ').replace(/\s+/g,' ').trim();
+ if(/^(inf|infinity|∞|무한|무한대)$/.test(v))return'∞';if(/^(o|y|yes|예|네|true|ㅇ)$/.test(v))return'o';if(/^(x|n|no|아니오|아니요|false)$/.test(v))return'x';if(v==='-')return'';return v}
+
+/* ── 실행 추적 (표 채우기) ── */
+function traceView(host,p,id){let rev=false,pi=0,sim=SIMS[p.sim.t](p.sim,pi),lvl='chg',cur=0;
+ const isInit=r=>/^(초기|시작)$/.test(String(r.c[0]));
+ const hidden=(r,c)=>{if(c<sim.fixed||lvl==='none')return false;const R=sim.rows[r];if(r===0&&isInit(R))return false;if(lvl==='all')return true;if(r===0)return true;return R.c[c]!==sim.rows[r-1].c[c]};
+ function build(){const pre=p.sim.presets?`<label class="ctl">입력 <select id="pre">${p.sim.presets.map((x,i)=>`<option value="${i}"${i===pi?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:'';
+  host.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">${esc(sim.intro)}</p>`,{cls:'mini'})}<div class="trace"><div class="vis"><div class="player"><button class="btn sm" id="pf" aria-label="처음">⏮</button><button class="btn sm" id="pv" aria-label="이전 단계">◀</button><button class="btn sm pri" id="pa">▶ 재생</button><button class="btn sm" id="pz" aria-label="다음 단계">▶|</button><input type="range" id="pr" min="0" max="${sim.rows.length-1}" value="${cur}" aria-label="단계"><span class="pc" id="pc"></span></div><div class="fig vfig" id="vf"></div><p class="note" id="vn"></p><div class="arrs" id="ar" aria-live="polite"></div></div>
+  <div class="tpane"><div class="tools">${pre}<label class="ctl">빈칸 <select id="lvl"><option value="chg">바뀐 칸만</option><option value="all">전부</option><option value="none">없음 (읽기)</option></select></label>
+  <button class="btn pri" id="nx">이 줄 채점 → 다음</button><button class="btn" id="ck">전체 채점</button><button class="btn" id="sh">정답 보기</button><button class="btn" id="rs">비우기</button></div>
+  <p class="score" id="sc" aria-live="polite">줄을 누르면 왼쪽 그림이 그 시점으로 바뀐다. Enter = 다음 칸.</p>
+  <div class="scroll tw"><table class="tt"><thead><tr>${sim.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${sim.rows.map((R,r)=>`<tr data-r="${r}">${R.c.map((v,c)=>hidden(r,c)?`<td><input class="cell" data-r="${r}" data-c="${c}" autocomplete="off" spellcheck="false" aria-label="${esc(sim.cols[c])} ${r}번째 줄" style="width:${Math.max(3,String(v).length+2)}ch"></td>`:`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  ${sim.extra?`<div class="extra">${sim.extra.map((x,i)=>`<label class="xa"><span>${esc(x.label)}</span><input class="xin" data-x="${i}" autocomplete="off" spellcheck="false"></label>`).join('')}</div>`:''}</div></div>`;
+  $('#lvl',host).value=lvl;const vf=$('#vf',host);fig(vf,()=>drawVis(vf,sim,sim.rows[cur]));setRow(cur);
+  $$('tbody tr',host).forEach(tr=>tr.addEventListener('click',()=>setRow(+tr.dataset.r)));
+  $$('input.cell,input.xin',host).forEach(inp=>{inp.addEventListener('focus',()=>{if(inp.dataset.r)setRow(+inp.dataset.r)});inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const all=$$('input.cell,input.xin',host);const k=all.indexOf(inp);if(all[k+1])all[k+1].focus()}});inp.addEventListener('input',()=>inp.classList.remove('ok','no'))});
+  $('#lvl',host).onchange=e=>{lvl=e.target.value;build()};if($('#pre',host))$('#pre',host).onchange=e=>{pi=+e.target.value;sim=SIMS[p.sim.t](p.sim,pi);cur=0;build()};
+  $('#ck',host).onclick=()=>checkAll();$('#sh',host).onclick=()=>{$$('input.cell',host).forEach(i=>{i.value=sim.rows[i.dataset.r].c[i.dataset.c];i.className='cell shown'});$$('input.xin',host).forEach(i=>{i.value=sim.extra[i.dataset.x].val;i.className='xin shown'});rev=true;drawArrays($('#ar',host),sim,cur,shown);$('#sc',host).textContent='정답을 채웠다. "비우기"로 다시 풀 수 있다.'};
+  $('#rs',host).onclick=()=>{rev=false;build()};$('#nx',host).onclick=nextRow;
+  const N=sim.rows.length;$('#pf',host).onclick=()=>{stopP();setRow(0)};$('#pv',host).onclick=()=>{stopP();setRow(Math.max(0,cur-1))};$('#pz',host).onclick=()=>{stopP();setRow(Math.min(N-1,cur+1))};$('#pr',host).oninput=e=>{stopP();setRow(+e.target.value)};
+  $('#pa',host).onclick=()=>{if(play)return stopP();if(cur>=N-1)setRow(0);$('#pa',host).textContent='■ 멈춤';play=setInterval(()=>{if(cur>=N-1)return stopP();setRow(cur+1)},1300);timers.push(play)}}
+ function setRow(r){cur=r;$$('tbody tr',host).forEach(tr=>tr.classList.toggle('cur',+tr.dataset.r===r));drawVis($('#vf',host),sim,sim.rows[r]);$('#pr',host).value=r;$('#pc',host).textContent=`${r+1} / ${sim.rows.length}`;drawArrays($('#ar',host),sim,r,shown);$('#vn',host).textContent=(sim.rows[r]?`${sim.cols[0]} ${sim.rows[r].c[0]} · `:'')+(sim.rows[r]?sim.rows[r].note||'':'')}
+ const ok=(inp,ans)=>{const g=norm(inp.value)===norm(ans);inp.classList.remove('ok','no','shown');inp.classList.add(g?'ok':'no');if(g&&+inp.dataset.r===cur)drawArrays($('#ar',host),sim,cur,shown);return g};
+ const shown=(r,c)=>{const i=$(`input.cell[data-r="${r}"][data-c="${c}"]`,host);return!i||i.classList.contains('ok')||i.classList.contains('shown')};
+ let play=null;const stopP=()=>{if(play){clearInterval(play);play=null;const b=$('#pa',host);if(b)b.textContent='▶ 재생'}};
+ function nextRow(){const rows=[...new Set($$('input.cell',host).filter(i=>!i.classList.contains('ok')&&!i.classList.contains('shown')).map(i=>+i.dataset.r))];
+  if(!rows.length){checkAll();return}const r=rows[0];setRow(r);const ins=$$(`input.cell[data-r="${r}"]`,host);let good=ins.map(i=>ok(i,sim.rows[r].c[i.dataset.c])).every(Boolean);
+  if(good){$('#sc',host).textContent=`${r}번째 줄 정답.`;const nr=rows[1];if(nr!=null){setRow(nr);const f=$(`input.cell[data-r="${nr}"]`,host);if(f)f.focus({preventScroll:true})}else checkAll()}
+  else{$('#sc',host).textContent='빨간 칸을 다시 생각해 보자. 그림과 설명을 참고.';const f=ins.find(i=>i.classList.contains('no'));if(f)f.focus()}}
+ function checkAll(){let t=0,g=0;$$('input.cell',host).forEach(i=>{t++;if(ok(i,sim.rows[i.dataset.r].c[i.dataset.c]))g++});$$('input.xin',host).forEach(i=>{t++;if(ok(i,sim.extra[i.dataset.x].val))g++});
+  $('#sc',host).textContent=`${g} / ${t} 칸 정답`+(g===t&&t?(rev?' (정답 보기 사용 — 비우고 다시 풀면 완료로 기록)':' — 완벽!'):'');if(g===t&&t&&!rev){prog(id).tr=1;save();side()}}
+ build()}
+
+/* ── 격자 채우기 (BFS) ── */
+function gridView(host,p,id){let rev=false;const sim=SIMS[p.sim.t](p.sim),G=sim.grid;let tm=null;
+ const given=new Set(G.given.map(([r,c])=>r+','+c));
+ function build(){host.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">${esc(sim.intro)}</p>`,{cls:'mini'})}<div class="tools"><button class="btn pri" id="ck">채점</button><button class="btn" id="pl">BFS 순서 재생</button><button class="btn" id="sh">정답 보기</button><button class="btn" id="rs">비우기</button></div><p class="score" id="sc" aria-live="polite">칸에 숫자를 적고 채점. 재생하면 큐에서 칸이 방문되는 순서가 보인다.</p>
+  <div class="gx-wrap"><div class="scroll"><table class="gx" style="--c:${G.C}"><tbody>${G.ans.map((row,r)=>`<tr>${row.map((v,c)=>G.wall[r][c]?`<td class="wall"></td>`:given.has(r+','+c)?`<td class="giv">${v}</td>`:`<td><input class="gc" data-r="${r}" data-c="${c}" inputmode="numeric" autocomplete="off" aria-label="${r+1}행 ${c+1}열"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="extra col">${sim.extra.map((x,i)=>`<label class="xa"><span>${esc(x.label)}</span><input class="xin" data-x="${i}" autocomplete="off"></label>`).join('')}<p class="note" id="gn"></p></div></div>`;
+  $$('input',host).forEach(i=>i.addEventListener('input',()=>i.classList.remove('ok','no')));
+  $('#ck',host).onclick=()=>{let t=0,g=0;$$('input.gc',host).forEach(i=>{t++;const a=G.ans[i.dataset.r][i.dataset.c];const y=norm(i.value)===norm(a);i.className='gc '+(y?'ok':'no');if(y)g++});$$('input.xin',host).forEach(i=>{t++;const y=norm(i.value)===norm(sim.extra[i.dataset.x].val);i.className='xin '+(y?'ok':'no');if(y)g++});$('#sc',host).textContent=`${g} / ${t} 정답`+(g===t?(rev?' (정답 보기·재생 사용)':' — 완벽!'):'');if(g===t&&!rev){prog(id).tr=1;save();side()}};
+  $('#sh',host).onclick=()=>{rev=true;fillAll();$$('input.xin',host).forEach(i=>{i.value=sim.extra[i.dataset.x].val;i.className='xin shown'})};
+  $('#rs',host).onclick=()=>{stop();rev=false;build()};$('#pl',host).onclick=()=>{rev=true;play()}}
+ const cell=(r,c)=>$(`input.gc[data-r="${r}"][data-c="${c}"]`,host);
+ function fillAll(){$$('input.gc',host).forEach(i=>{i.value=G.ans[i.dataset.r][i.dataset.c];i.className='gc shown'})}
+ function stop(){if(tm){clearInterval(tm);tm=null}}
+ function play(){stop();$$('input.gc',host).forEach(i=>{i.value='';i.className='gc'});if(RM){fillAll();return}let k=0;
+  tm=setInterval(()=>{if(k>=G.order.length){stop();$$('.now',host).forEach(x=>x.classList.remove('now'));$('#gn',host).textContent='재생 끝. 큐가 비었다.';return}
+   const[r,c,v]=G.order[k++];$$('.now',host).forEach(x=>x.classList.remove('now'));const i=cell(r,c);if(i){i.value=v;i.className='gc shown now'}$('#gn',host).textContent=`${k}번째 방문: (${r+(p.sim.t==='maze'?1:0)}, ${c+(p.sim.t==='maze'?1:0)}) → ${v}`},380);timers.push(tm)}
+ build()}
+
+/* ── 코드 암기 ── */
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const OPS=new Set(['==','!=','<=','>=','<','>','+=','-=','++','--','&&','||','=','+','-','*','/','!']);
+function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='read',lvl=1,seed=1;
+ const pr=prog(id);const rangeOf=()=>ci<0?{a:0,b:L.length-1,t:'전체 코드',d:'처음부터 끝까지 한 번에'}:CH[ci];
+ function markDone(){if(ci<0)return;if(!pr.ck.includes(ci)){pr.ck.push(ci);save();side()}const ch=$(`.chip[data-k="${ci}"]`,host);if(ch)ch.classList.add('done')}
+ function build(){const R=rangeOf();const k=ci<0?'전체':`${ci+1} / ${CH.length}`;
+  host.innerHTML=`<div class="chips scroll">${CH.map((c,i)=>`<button class="chip${i===ci?' on':''}${pr.ck.includes(i)?' done':''}" data-k="${i}"><b>${i+1}</b> ${esc(c.t)}</button>`).join('')}<button class="chip${ci<0?' on':''}" data-k="-1"><b>∑</b> 전체 코드</button></div>
+  <div class="memhead"><div><p class="kicker">${k}</p><h3>${esc(R.t)}</h3>${R.d?`<p class="memo">${esc(R.d)}</p>`:''}</div>
+  <div class="seg" role="tablist">${[['read','보기'],['blank','빈칸'],['order','순서'],['write','쓰기']].map(([m,l])=>`<button role="tab" aria-selected="${m===mode}" data-m="${m}">${l}</button>`).join('')}</div></div>
+  <div id="mb"></div><div class="memnav"><button class="btn" id="mp"${ci<=0?' disabled':''}>← 이전 조각</button><button class="btn pri" id="mn">${ci>=0&&ci<CH.length-1?'다음 조각 →':ci<0?'처음 조각으로':'전체 코드로 →'}</button></div>`;
+  $$('.chip',host).forEach(b=>b.onclick=()=>{ci=+b.dataset.k;build()});$$('.seg button',host).forEach(b=>b.onclick=()=>{mode=b.dataset.m;build()});
+  $('#mp',host).onclick=()=>{ci=ci<0?CH.length-1:ci-1;build()};$('#mn',host).onclick=()=>{ci=ci<0?0:ci<CH.length-1?ci+1:-1;build()};
+  const mb=$('#mb',host);({read,blank,order,write})[mode](mb,R)}
+ function read(mb,R){mb.innerHTML=`<div class="scroll">${codeHTML(L,null,R.a,R.b)}</div><p class="tip">소리 내어 읽고, 눈을 감고 떠올려 본 뒤 <button class="link" id="go">빈칸으로 확인 →</button></p>`;$('#go',mb).onclick=()=>{mode='blank';build()}}
+ function blank(mb,R){const rnd=rng(seed*977+ci*131+lvl*7);let n=0;let rows='';
+  for(let i=R.a;i<=R.b;i++){const line=L[i];if(lvl===3){if(!line.trim()||/^[\s{}();]*$/.test(line)){rows+=`<div class="cl"><i>${i+1}</i><span>${hl(line)||' '}</span></div>`;continue}
+    const ind=line.match(/^\s*/)[0];rows+=`<div class="cl"><i>${i+1}</i><span>${ind}<input class="bk line" data-a="${esc(line.trim())}" autocomplete="off" spellcheck="false" style="width:min(100%,${line.trim().length+3}ch)" aria-label="${i+1}번 줄"></span></div>`;n++;continue}
+   const pp=/^\s*#/.test(line);const t=toks(line);const cand=t.map((w,j)=>{if(pp)return false;if(/^[A-Za-z_]/.test(w))return lvl===2||(!KW.has(w)&&!TY.has(w)&&w!=='std');if(/^\d/.test(w))return true;return lvl===2&&OPS.has(w)}).map((c,j)=>c&&rnd()<(lvl===1?.32:.55));
+   rows+=`<div class="cl"><i>${i+1}</i><span>${t.map((w,j)=>{if(cand[j]){n++;return`<input class="bk" data-a="${esc(w)}" autocomplete="off" spellcheck="false" style="width:${w.length+1.6}ch" aria-label="빈칸">`}return /^\s+$/.test(w)?w:hl(w)}).join('')||' '}</span></div>`}
+  mb.innerHTML=`<div class="tools"><label class="ctl">난이도 <select id="lv"><option value="1">쉬움: 이름·숫자</option><option value="2">보통: 키워드·연산자까지</option><option value="3">어려움: 줄 전체</option></select></label><button class="btn pri" id="bc">채점</button><button class="btn" id="bs">정답 보기</button><button class="btn" id="br">다시 섞기</button></div><p class="score" id="bsc" aria-live="polite">${n} 칸. Enter = 다음 칸.</p><div class="scroll"><div class="code">${rows}</div></div>`;
+  $('#lv',mb).value=lvl;$('#lv',mb).onchange=e=>{lvl=+e.target.value;build()};$('#br',mb).onclick=()=>{seed++;build()};
+  const ins=$$('input.bk',mb);ins.forEach((x,k)=>{x.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();(ins[k+1]||x).focus()}});x.addEventListener('input',()=>x.classList.remove('ok','no'))});
+  const same=(a,b)=>a.replace(/\s+/g,'')===b.replace(/\s+/g,'');
+  $('#bc',mb).onclick=()=>{let g=0;ins.forEach(x=>{const y=same(x.value,x.dataset.a);x.classList.toggle('ok',y);x.classList.toggle('no',!y);if(y)g++});$('#bsc',mb).textContent=`${g} / ${ins.length} 정답`+(g===ins.length?' — 이 조각 완료!':'');if(g===ins.length)markDone()};
+  $('#bs',mb).onclick=()=>ins.forEach(x=>{x.value=x.dataset.a;x.className=x.className.replace(/ ?(ok|no)/g,'')+' shown'});if(ins[0])ins[0].focus({preventScroll:true})}
+ function order(mb,R){const items=[];for(let i=R.a;i<=R.b;i++)if(L[i].trim())items.push({i,t:L[i]});const rnd=rng(seed*31+ci);const pool=items.map((x,k)=>({...x,k})).sort(()=>rnd()-.5);let pos=0,miss=0;
+  mb.innerHTML=`<p class="tip">코드 줄이 섞여 있다. 위에서부터 순서대로 눌러 코드를 완성하자. 들여쓰기도 힌트.</p><div class="ordwrap"><div class="scroll"><div class="code" id="built"></div></div><div class="pool" id="pool"></div></div><p class="score" id="osc" aria-live="polite"></p><div class="tools"><button class="btn" id="or">다시 섞기</button></div>`;
+  const built=$('#built',mb),poolEl=$('#pool',mb);
+  const draw=()=>{poolEl.innerHTML=pool.map((x,k)=>`<button class="pl" data-k="${k}">${hl(x.t.trim())}</button>`).join('');$$('.pl',poolEl).forEach(b=>b.onclick=()=>pick(+b.dataset.k,b))};
+  function pick(k,b){const x=pool[k];if(x.t.trim()===items[pos].t.trim()){built.insertAdjacentHTML('beforeend',`<div class="cl"><i>${items[pos].i+1}</i><span>${hl(items[pos].t)}</span></div>`);pool.splice(k,1);pos++;draw();
+    if(pos===items.length){$('#osc',mb).textContent=`완성! 틀린 클릭 ${miss}번.`;if(miss<=2)markDone()}else $('#osc',mb).textContent=`${pos} / ${items.length}`}
+   else{miss++;b.classList.add('no');setTimeout(()=>b.classList.remove('no'),450);$('#osc',mb).textContent=`그 줄은 아직 아니다. (틀린 클릭 ${miss})`}}
+  draw();$('#or',mb).onclick=()=>{seed++;build()}}
+ function write(mb,R){const exp=[];for(let i=R.a;i<=R.b;i++)if(L[i].trim())exp.push(L[i]);
+  mb.innerHTML=`<p class="tip">보지 않고 이 조각을 직접 써 보자. 빈 줄과 공백은 채점에서 무시한다. Tab = 공백 4칸.</p><textarea id="wt" class="wt" rows="${Math.min(22,exp.length+3)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 입력"></textarea><div class="tools"><button class="btn pri" id="wc">채점</button><button class="btn" id="wh">첫 줄 힌트</button></div><div id="wr" aria-live="polite"></div>`;
+  const ta=$('#wt',mb);ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart;ta.setRangeText('    ',s,ta.selectionEnd,'end')}});
+  $('#wh',mb).onclick=()=>{if(!ta.value.trim())ta.value=exp[0].trim()+'\n'};
+  $('#wc',mb).onclick=()=>{const got=ta.value.split('\n').filter(x=>x.trim());const sq=s=>s.replace(/\s+/g,'');let g=0,out='';
+   exp.forEach((e,k)=>{const y=got[k]!=null&&sq(got[k])===sq(e);if(y)g++;out+=`<div class="wl ${y?'ok':'no'}"><b>${y?'✓':'✗'}</b><span>${hl(e.trim())}</span>${!y?`<em>내 답: ${esc(got[k]!=null?got[k].trim():'(없음)')}</em>`:''}</div>`});
+   if(got.length>exp.length)out+=`<p class="note">줄이 ${got.length-exp.length}개 더 많다.</p>`;
+   $('#wr',mb).innerHTML=`<p class="score">${g} / ${exp.length} 줄 정답${g===exp.length&&got.length===exp.length?' — 이 조각 완료!':''}</p><div class="wlist">${out}</div>`;if(g===exp.length&&got.length===exp.length)markDone()}}
+ build()}
+
+/* ── 접기 / 펴기 ── */
+function fold(title,body,o={}){const open=o.open!==false;return`<section class="fold ${o.cls||''}${open?' open':''}"${o.attr||''}><button type="button" class="fold-h" aria-expanded="${open}"><span class="fold-t">${title}</span>${o.sub!=null?`<span class="fold-s">${o.sub}</span>`:''}<i class="fold-i" aria-hidden="true"></i></button><div class="fold-b"${open?'':' hidden'}><div class="fold-in">${body}</div></div></section>`}
+function setFold(sec,open){const b=sec.querySelector(':scope>.fold-b'),h=sec.querySelector(':scope>.fold-h');if(!b||sec.classList.contains('open')===open)return;
+ sec.classList.toggle('open',open);h.setAttribute('aria-expanded',open);b.getAnimations().forEach(a=>a.cancel());
+ if(RM){b.hidden=!open;return}
+ if(open){b.hidden=false;const hh=b.scrollHeight;b.animate([{height:'0px',opacity:0},{height:hh+'px',opacity:1}],{duration:300,easing:'cubic-bezier(.2,.7,.2,1)'})}
+ else{const hh=b.scrollHeight;const a=b.animate([{height:hh+'px',opacity:1},{height:'0px',opacity:0}],{duration:240,easing:'cubic-bezier(.4,0,.2,1)'});a.onfinish=()=>{if(!sec.classList.contains('open'))b.hidden=true}}}
+const foldAll=(root,open)=>$$('.fold',root).forEach(s=>setFold(s,open));
+document.addEventListener('click',e=>{const h=e.target.closest('.fold-h');if(!h)return;const sec=h.parentElement,open=!sec.classList.contains('open');setFold(sec,open);
+ if(sec.dataset.ci!=null){sideOpen[sec.dataset.ci]=open;try{localStorage.setItem('algo-side',JSON.stringify(sideOpen))}catch(e){}}});
+
+/* ── SVG 부드럽게 바꾸기 (같은 구조면 속성만 갈아 끼워 CSS 전환이 걸리게) ── */
+function setSVG(el,html){const old=el.firstElementChild;const t=document.createElement('div');t.innerHTML=html;const nw=t.firstElementChild;
+ if(!old||old.tagName.toLowerCase()!=='svg'){el.replaceChildren(nw);return}
+ const a=[old,...old.querySelectorAll('*')],b=[nw,...nw.querySelectorAll('*')];
+ if(a.length!==b.length||a.some((x,i)=>x.tagName!==b[i].tagName)){el.replaceChildren(nw);if(!RM)nw.animate([{opacity:.35},{opacity:1}],{duration:260,easing:'ease-out'});return}
+ a.forEach((x,i)=>{const y=b[i];[...x.attributes].forEach(at=>{if(!y.hasAttribute(at.name))x.removeAttribute(at.name)});[...y.attributes].forEach(at=>{if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value)});if(!y.children.length&&x.textContent!==y.textContent)x.textContent=y.textContent})}
+
+/* ── 구조 그래프 설정 ── */
+const LAYER=['입력','자료구조 · 변수','처리 흐름','출력'];
+function structGraph(el,p,onPick){return FGraph(el,{aria:'변수·함수 관계 그래프',directed:true,onPick,labelW:120,
+ nodes:p.nodes.map(n=>({id:n.id,label:n.l,cls:'g'+n.L,L:n.L})),edges:p.edges.map(e=>({s:e[0],t:e[1],label:e[2]})),
+ legend:LAYER.map((t,i)=>({t,cls:'g'+i})),phys:{link:130,charge:-600},
+ mode:W=>W<440?'n2':W<700?'n3':'w',
+ anchor(N,m){const ly=[0,1,2,3].map(L=>N.filter(n=>n.L===L));
+  if(m==='w'){const cw=230,hh=Math.max(...ly.map(l=>l.length))*100;ly.forEach((ns,L)=>ns.forEach((n,i)=>{n.ax=cw*L;n.ay=(i+.5)*hh/ns.length}));
+   return{world:{w:cw*3,h:hh},h:Math.max(480,Math.min(640,hh+170)),kx:.32,ky:.05,heads:LAYER.map((t,L)=>({x:cw*L,y:-34,t}))}}
+  const per=m==='n2'?2:3,cw=per===2?160:135,rh=92;let y=0;const heads=[];ly.forEach((ns,L)=>{if(!ns.length)return;heads.push({x:-cw*(per/2)-30,y:y-30,t:LAYER[L],anchor:'start'});
+   ns.forEach((n,i)=>{const row=Math.floor(i/per),inRow=Math.min(per,ns.length-row*per);n.ax=(i%per-(inRow-1)/2)*cw;n.ay=y+row*rh});y+=Math.ceil(ns.length/per)*rh+70});
+  return{world:{w:cw*per,h:y},h:Math.round(y*.92+90),kx:.14,ky:.3,heads}}})}
+
+/* ── 사이드바 ── */
+let sideQ='';const sideOpen=(()=>{try{return JSON.parse(localStorage.getItem('algo-side')||'{}')}catch(e){return{}}})();
+const curId=()=>(location.hash.slice(1).match(/^([a-z0-9]+?)(?:-\d)?$/)||[])[1]||'home';
+function progOf(id){if(EXTRA[id])return null;const pr=store.p[id],tot=chunksOf(P[id]).length+1;return{d:pr?Math.min(tot,(pr.tr?1:0)+pr.ck.length):0,tot}}
+function side(){const nav=$('#snav');if(!nav)return;const cur=curId(),q=sideQ.trim().toLowerCase();
+ let html=`<a href="#home" class="sl sh${cur==='home'?' on':''}"><span>개념 지도</span></a>`,hit=0;
+ CHAPTERS.forEach((c,ci)=>{const ids=[...c.probs,...(c.extra?[c.extra]:[])].filter(id=>!q||titleOf(id).toLowerCase().includes(q)||(P[id]&&P[id].algo.toLowerCase().includes(q))||c.name.toLowerCase().includes(q));if(!ids.length)return;hit++;
+  let D=0,T=0;const items=ids.map(id=>{const g=progOf(id);if(g){D+=g.d;T+=g.tot}
+   return`<a href="#${id}" class="sl${id===cur?' on':''}${EXTRA[id]?' x':''}"><span>${isStar(id)?'<b class="star">중요</b>':''}${esc(titleOf(id))}</span>${g?`<em class="${g.d>=g.tot?'full':''}" style="--p:${(g.d/g.tot*100).toFixed(0)}%">${g.d}/${g.tot}</em>`:''}</a>`}).join('');
+  const open=!!q||ids.includes(cur)||!!sideOpen[ci];
+  html+=fold(`<b>${ci+1}</b>${esc(c.name)}`,items,{open,cls:'sg',attr:` data-ci="${ci}"`,sub:`<span class="pbar" style="--p:${T?(D/T*100).toFixed(0):0}%"></span>`})});
+ nav.innerHTML=hit?html:html+'<p class="note">찾는 문제가 없다</p>'}
+const THEMES=['auto','light','dark'],THN={auto:'시스템',light:'밝게',dark:'어둡게'};
+function applyTheme(t){if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;const b=$('#theme');if(b)b.innerHTML=`<i class="tdot"></i>화면: ${THN[t]}`}
+let theme=(()=>{try{return localStorage.getItem('algo-theme')||'auto'}catch(e){return'auto'}})();applyTheme(theme);
+const isWide=()=>matchMedia('(min-width:900px)').matches;
+function setSide(open){if(isWide()){document.body.classList.toggle('side-off',!open);try{localStorage.setItem('algo-sideoff',open?'':'1')}catch(e){}}else document.body.classList.toggle('side-open',open)}
+try{if(localStorage.getItem('algo-sideoff'))document.body.classList.add('side-off')}catch(e){}
+
+/* ── 공통 틀 ── */
+function shell(inner,title){if(!$('#shell')){app.innerHTML=`<div class="shell" id="shell">
+ <aside class="side" id="side" aria-label="목차"><div class="shead"><a href="#home" class="brand"><i aria-hidden="true"></i>알고리즘 노트</a><button type="button" class="ib" id="sclose" aria-label="사이드바 접기" title="사이드바 접기">«</button></div>
+ <label class="sfind"><span class="vh">문제 찾기</span><input id="sq" type="search" placeholder="문제·알고리즘 찾기" autocomplete="off"></label>
+ <nav id="snav" class="snav"></nav>
+ <div class="sfoot"><button type="button" class="ib wide" id="theme"></button><p>진행도는 이 브라우저에만 저장된다</p></div></aside>
+ <div class="scrim" id="scrim"></div>
+ <div class="mainwrap"><header class="topbar"><button type="button" class="ib" id="sopen" aria-label="목차 열기" title="목차 열기">☰</button><span class="tbt" id="tbt"></span></header><main class="main" id="main"></main></div></div>`;
+  $('#sclose').onclick=()=>setSide(false);$('#sopen').onclick=()=>setSide(isWide()?document.body.classList.contains('side-off'):true);$('#scrim').onclick=()=>setSide(false);
+  $('#sq').oninput=e=>{sideQ=e.target.value;side()};
+  $('#theme').onclick=()=>{theme=THEMES[(THEMES.indexOf(theme)+1)%3];try{localStorage.setItem('algo-theme',theme)}catch(e){}applyTheme(theme)};applyTheme(theme);
+  $('#snav').addEventListener('click',e=>{if(e.target.closest('a')&&!isWide())setSide(false)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('side-open'))setSide(false)})}
+ $('#main').innerHTML=inner;$('#tbt').textContent=title||'';side()}
+const jump=()=>'',bindJump=()=>{};
+
+/* ── 홈 ── */
+function home(){let sel='topo',G=null;
+ shell(`<section class="hero band"><div class="wrap"><p class="eyebrow">C++ 코드 13개 · 6단원 · 문제마다 4단계</p><h1>알고리즘 학습 노트</h1><p class="sub">개념 → 구조 → 실행 추적 → 코드 암기 순서로 공부한다. 아래 지도의 점을 끌어 보고, 눌러서 관계와 관련 문제를 확인하자.</p></div></section>
+ <section class="band mapband"><div class="wrap mapgrid"><div class="fig cfig" id="cm"></div><aside class="cinfo" id="ci" aria-live="polite"></aside></div></section>
+ <section class="band"><div class="wrap"><div class="hrow"><h2>단원과 문제</h2><span><button class="link" data-fa="1">모두 펼치기</button> · <button class="link" data-fa="0">모두 접기</button></span></div><div class="chgrid" id="chg">${CHAPTERS.map((c,k)=>{let D=0,T=0;
+  const li=c.probs.map(id=>{const g=progOf(id);D+=g.d;T+=g.tot;return`<li><a href="#${id}"><span>${isStar(id)?'<b class="star">중요</b>':''}${esc(P[id].title)}</span><small>${esc(P[id].algo.split(' · ')[1]||P[id].algo)}</small></a><em class="${g.d>=g.tot?'full':''}">${g.d}/${g.tot}</em></li>`}).join('');
+  return`<article class="chap">${fold(`<span class="chn">${k+1}단원</span>${esc(c.name)}`,`<ol>${li}</ol>${c.extra?`<a class="mstlink" href="#${c.extra}">${esc(EXTRA[c.extra])} 페이지 →</a>`:''}`,{sub:`${D}/${T}`})}</article>`}).join('')}</div></div></section>`,'개념 지도');
+ $$('[data-fa]').forEach(b=>b.onclick=()=>foldAll($('#chg'),b.dataset.fa==='1'));
+ const ci=$('#ci');
+ function info(anim){const c=CONCEPTS.find(x=>x.id===sel);const rel=CEDGES.filter(e=>e[0]===sel||e[1]===sel).map(e=>{const o=e[0]===sel?e[1]:e[0];return`<li><button class="link rl" data-c="${o}">${esc(CONCEPTS.find(x=>x.id===o).l)}</button> <span>${e[0]===sel?'→':'←'} ${esc(e[2])}</span></li>`}).join('');
+  ci.innerHTML=`<p class="eyebrow">선택한 개념</p><h3>${esc(c.l)}</h3><p>${esc(c.d)}</p>${rel?fold('이어진 개념',`<ul class="rel">${rel}</ul>`,{sub:CEDGES.filter(e=>e[0]===sel||e[1]===sel).length,cls:'mini'}):''}${fold('이 개념을 쓰는 문제',`<div class="plinks">${c.probs.map(id=>`<a href="#${id}">${esc(P[id].title)}</a>`).join('')}${c.extra?`<a href="#${c.extra}">${esc(EXTRA[c.extra])}</a>`:''}</div>`,{cls:'mini'})}`;
+  if(anim&&!RM)ci.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.7,.2,1)'});
+  const ns=new Set([sel]),es=[];CEDGES.forEach((e,i)=>{if(e[0]===sel||e[1]===sel){ns.add(e[0]);ns.add(e[1]);es.push(i)}});G&&G.setActive([...ns],es,sel)}
+ ci.addEventListener('click',e=>{const b=e.target.closest('.rl');if(b){sel=b.dataset.c;info(true)}});
+ G=FGraph($('#cm'),{aria:'개념 지도',directed:true,labelW:$('#cm').clientWidth<680?84:110,nodes:CONCEPTS.map(c=>({id:c.id,label:c.l,cls:'cg'})),edges:CEDGES.map(e=>({s:e[0],t:e[1],label:e[2]})),phys:{link:150,charge:-700},
+  mode:W=>W<680?'n':'w',anchor(N,m){const w=m==='w'?980:300,h=m==='w'?470:620;N.forEach(n=>{const c=CONCEPTS.find(x=>x.id===n.id),q=m==='w'?c.p:c.q;n.ax=q[0]*w;n.ay=q[1]*h});return{world:{w,h},h:m==='w'?540:640,kx:.16,ky:.16}},
+  onPick:id=>{if(!id||id===sel)return;sel=id;info(true)}});
+ info(false)}
+
+/* ── 문제 페이지 ── */
+const TABS=['개념','구조','실행 추적','코드 암기'];
+function prob(id,tab){const p=P[id],ch=chOf(id),k=SEQ.indexOf(id);
+ shell(`<header class="phead band"><div class="ptop">${jump()}<a class="home" href="#home">← 개념 지도</a>${ch.extra==='topo'?'<a class="home hot" href="#topo">작업 순서 집중 페이지 →</a>':''}</div><p class="crumb">${esc(ch.name)}${isStar(id)?' · <b class="star">중요</b>':''}</p><h1>${esc(p.title)}</h1><p class="algo">${esc(p.algo)}</p>
+ <nav class="steps" aria-label="학습 단계">${TABS.map((t,i)=>`<a href="#${id}-${i+1}" class="${i+1===tab?'on':''}" aria-current="${i+1===tab?'step':'false'}"><b>${i+1}</b>${t}</a>`).join('')}</nav></header>
+ <section class="pbody" id="pb"></section>
+ <footer class="pnav">${tab>1?`<a class="btn" href="#${id}-${tab-1}">← ${TABS[tab-2]}</a>`:k>0?`<a class="btn" href="#${SEQ[k-1]}">← ${esc(titleOf(SEQ[k-1]))}</a>`:'<span></span>'}${tab<4?`<a class="btn pri" href="#${id}-${tab+1}">다음 단계: ${TABS[tab]} →</a>`:k<SEQ.length-1?`<a class="btn pri" href="#${SEQ[k+1]}">다음 문제: ${esc(titleOf(SEQ[k+1]))} →</a>`:'<a class="btn pri" href="#home">개념 지도로 →</a>'}</footer>`,p.title);
+ bindJump(id);const pb=$('#pb');
+ if(tab===1)concept(pb,p,id);else if(tab===2)structure(pb,p);else if(tab===3){if(p.sim.t==='maze'||p.sim.t==='label')gridView(pb,p,id);else traceView(pb,p,id)}else memView(pb,p,id)}
+
+/* ── 상황 이해 카드 ── */
+function storyHTML(id){const g=GUIDE[id];if(!g)return'';
+ return`<section class="story"><div class="st-main"><p class="eyebrow">무슨 상황인가</p><p class="st-text">${esc(g.story)}</p>
+ <dl class="io">${g.io.map(r=>`<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl>
+ <div class="idea"><span>핵심 아이디어</span><p>${esc(g.idea)}</p></div></div>
+ <div class="st-side"><p class="eyebrow">예제를 다 돌린 뒤 모습</p><div class="fig sfig" id="spic"></div>
+ ${fold('예제를 말로 풀면',`<ol class="exsteps">${g.ex.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`,{sub:g.ex.length+'단계',cls:'mini'})}</div></section>`}
+function storyPic(id){const el=$('#spic');if(!el)return;const p=P[id];if(p.sim.t==='maze'||p.sim.t==='label'){el.remove();return}
+ const sim=SIMS[p.sim.t](p.sim,0);fig(el,()=>drawVis(el,sim,sim.rows[sim.rows.length-1]))}
+
+function concept(pb,p,id){const L=linesOf(p),CH=chunksOf(p);
+ pb.innerHTML=`${storyHTML(id)}<div class="cgrid"><div class="ctext"><p class="eyebrow">풀이 요약</p><p class="big">${esc(p.sum)}</p>
+ ${fold('핵심',`<ul class="keys">${p.keys.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`,{sub:p.keys.length})}
+ ${fold('헷갈리는 점',`<ul class="traps">${p.trap.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`,{sub:p.trap.length})}
+ ${fold('시간 복잡도',`<p class="cx"><b>${esc(p.cx)}</b></p>`)}
+ ${fold('공부 순서',`<ol class="keys"><li>위의 상황과 예제를 먼저 이해하기</li><li><a href="#${id}-2">구조</a>에서 단계별 흐름도와 변수 역할 확인</li><li><a href="#${id}-3">실행 추적</a>에서 배열이 채워지는 걸 보며 표 채우기</li><li><a href="#${id}-4">코드 암기</a>로 마무리</li></ol>`,{open:false})}</div>
+ <div class="cside"><div class="hrow"><p class="eyebrow">코드 조각 ${CH.length}개</p><span><button class="link" data-fa="1">모두 펼치기</button> · <button class="link" data-fa="0">모두 접기</button></span></div>${CH.map((c,i)=>fold(`<b class="num">${i+1}</b>${esc(c.t)}`,`<div class="scroll">${codeHTML(L,null,c.a,c.b)}</div>`,{cls:'cfold',sub:`${c.b-c.a+1}줄`,open:i<2})).join('')}</div></div>`;
+ $$('[data-fa]',pb).forEach(b=>b.onclick=()=>foldAll($('.cside',pb),b.dataset.fa==='1'));storyPic(id)}
+
+/* ── 구조: 단계별 흐름도 + 변수 사전 (+ 관계 그래프) ── */
+function structure(pb,p){const L=linesOf(p),id=Object.keys(P).find(k=>P[k]===p),g=GUIDE[id]||{},GV=g.vars||{},GS=g.steps||[];
+ const st={step:0,v:null,view:'flow'};let auto=null,G=null;const nodeBy={};p.nodes.forEach(n=>nodeBy[n.id]=n);
+ const vdesc=n=>GV[n.id]||n.d||'';const vars=p.nodes.filter(n=>n.L!==2);
+ const used=nid=>p.flow.map((f,i)=>f[0].split(',').includes(nid)?i:-1).filter(i=>i>=0);
+ const lp=g.loop;
+ const card=(f,i)=>{const ns=f[0].split(',').map(x=>nodeBy[x]).filter(Boolean);const hs=[...matchSet(L,f[1])].sort((a,b)=>a-b).slice(0,5);const title=GS[i]?GS[i][0]:f[2];
+  return`<article class="fcard" data-s="${i}" tabindex="0" role="button" aria-label="${i+1}단계 ${esc(title)}"><div class="fc-h"><b class="fc-n">${i+1}</b><h4>${esc(title)}</h4></div>
+  <p class="fc-what">${esc(f[2])}</p>${GS[i]&&GS[i][1]?`<p class="fc-why"><span>왜?</span> ${esc(GS[i][1])}</p>`:''}
+  <div class="fc-vars">${ns.map(n=>`<button type="button" class="vchip L${n.L}" data-v="${n.id}">${esc(n.l)}</button>`).join('')}</div>
+  ${hs.length?`<div class="fc-code">${hs.map(k=>`<div class="cl"><i>${k+1}</i><span>${hl(L[k].trim())}</span></div>`).join('')}</div>`:''}</article>`};
+ let cards='';p.flow.forEach((f,i)=>{if(lp&&i===lp[0])cards+=`<div class="floop"><span class="ltag">↻ ${esc(lp[2])}</span>`;cards+=card(f,i);if(lp&&i===lp[1])cards+='</div>'});
+ pb.innerHTML=`<div class="stbar"><div class="seg" role="tablist"><button role="tab" data-view="flow" aria-selected="true">단계별 흐름도</button><button role="tab" data-view="graph" aria-selected="false">관계 그래프</button></div>
+ <div class="flowbar"><button class="btn" id="fp" aria-label="이전 단계">←</button><p class="fstep" id="fs" aria-live="polite"></p><button class="btn" id="fn" aria-label="다음 단계">→</button><button class="btn" id="fa">▶ 자동</button></div></div>
+ <div class="sgrid"><div class="sdia"><div id="vflow"><p class="hint top">위에서 아래로 코드가 실행되는 순서다. 카드를 누르면 오른쪽 코드에서 그 줄이 표시되고, 변수 이름을 누르면 그 변수를 쓰는 단계만 밝게 보인다.</p><div class="fc">${cards}<div class="fend">끝</div></div></div>
+ <div id="vgraph" hidden><div class="fig dfig" id="dg"></div><p class="hint">점을 끌어 옮기고, 빈 곳을 끌어 화면을 이동한다. 점을 누르면 그 변수·함수의 역할과 코드 줄이 보인다.</p></div></div>
+ <div class="scode">${fold('변수 사전 — 각 변수가 하는 일',`<ul class="vdict">${vars.map(n=>`<li data-v="${n.id}"><button type="button" class="vchip L${n.L}" data-v="${n.id}">${esc(n.l)}</button><span class="vd">${esc(vdesc(n))||'—'}</span><span class="vu">${used(n.id).map(i=>`<em>${i+1}</em>`).join('')}</span></li>`).join('')}</ul><p class="note">오른쪽 숫자 = 그 변수를 쓰는 단계.</p>`,{cls:'vfold'})}
+ ${fold('선택한 것 설명','<div id="si"></div>',{cls:'sinfo'})}${fold('전체 코드',`<div class="scroll sc" id="sc">${codeHTML(L,null)}</div>`,{cls:'codef',sub:`${L.length}줄`})}</div></div>`;
+ function upd(){const f=p.flow[st.step];let pats=f?f[1]:'',title='',text='';
+  $$('.fcard',pb).forEach(c=>{const i=+c.dataset.s;c.classList.toggle('on',i===st.step&&!st.v);c.classList.toggle('dim',!!st.v&&!p.flow[i][0].split(',').includes(st.v))});
+  $$('.vchip',pb).forEach(c=>c.classList.toggle('on',c.dataset.v===st.v));$$('.vdict li',pb).forEach(li=>li.classList.toggle('on',li.dataset.v===st.v));
+  if(st.v){const n=nodeBy[st.v];pats=n.m;title=n.l;const rel=p.edges.filter(e=>e[0]===n.id||e[1]===n.id).map(e=>{const o=nodeBy[e[0]===n.id?e[1]:e[0]];return`${e[0]===n.id?'→':'←'} ${o.l}${e[2]?` (${e[2]})`:''}`});
+   text=`${vdesc(n)}${used(n.id).length?`\n쓰이는 단계: ${used(n.id).map(i=>i+1).join(', ')}`:''}${rel.length?'\n'+rel.join('\n'):''}`}
+  else{title=`${st.step+1}단계 · ${GS[st.step]?GS[st.step][0]:''}`;text=f[2]+(GS[st.step]&&GS[st.step][1]?`\n왜? ${GS[st.step][1]}`:'')}
+  $('#fs').textContent=st.v?`변수 "${nodeBy[st.v].l}" 선택 중 — ← → 로 단계 보기로 돌아간다`:`${st.step+1} / ${p.flow.length} · ${GS[st.step]?GS[st.step][0]:f[2]}`;
+  const si=$('#si');si.innerHTML=`<p class="eyebrow">${esc(title)}</p><p class="stext">${esc(text).replace(/\n/g,'<br>')}</p>`;if(!RM)si.animate([{opacity:0},{opacity:1}],{duration:220});
+  const hs=matchSet(L,pats);$$('#sc .cl').forEach(d=>d.classList.toggle('hi',hs.has(+d.dataset.i)));const fl=$('#sc .cl.hi');if(fl){const sc=$('#sc');sc.scrollTo({top:Math.max(0,fl.offsetTop-60),behavior:RM?'auto':'smooth'})}
+  if(G){const actN=new Set(),actE=[];if(st.v){actN.add(st.v);p.edges.forEach((e,i)=>{if(e[0]===st.v||e[1]===st.v){actE.push(i);actN.add(e[0]);actN.add(e[1])}})}else{f[0].split(',').forEach(x=>actN.add(x));p.edges.forEach((e,i)=>{if(actN.has(e[0])&&actN.has(e[1]))actE.push(i)})}G.setActive([...actN],actE,st.v)}
+  if(!st.v&&st.view==='flow'){const c=$(`.fcard[data-s="${st.step}"]`,pb);if(c&&auto){const r=c.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight)c.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}}}
+ const go=d=>{st.v=null;st.step=(st.step+d+p.flow.length)%p.flow.length;upd()};
+ const stopAuto=()=>{if(auto){clearInterval(auto);auto=null;$('#fa').textContent='▶ 자동'}};
+ $('#fp').onclick=()=>{stopAuto();go(-1)};$('#fn').onclick=()=>{stopAuto();go(1)};
+ $('#fa').onclick=()=>{if(auto)return stopAuto();$('#fa').textContent='■ 멈춤';auto=setInterval(()=>go(1),3200);timers.push(auto);go(0)};
+ pb.addEventListener('click',e=>{const v=e.target.closest('.vchip');if(v){e.stopPropagation();stopAuto();st.v=st.v===v.dataset.v?null:v.dataset.v;upd();return}
+  const c=e.target.closest('.fcard');if(c){stopAuto();st.v=null;st.step=+c.dataset.s;upd()}});
+ pb.addEventListener('keydown',e=>{const c=e.target.closest('.fcard');if(c&&(e.key==='Enter'||e.key===' ')&&e.target===c){e.preventDefault();c.click()}});
+ $$('.stbar .seg button',pb).forEach(b=>b.onclick=()=>{st.view=b.dataset.view;$$('.stbar .seg button',pb).forEach(x=>x.setAttribute('aria-selected',x===b));$('#vflow').hidden=st.view!=='flow';$('#vgraph').hidden=st.view!=='graph';
+  if(st.view==='graph'&&!G){G=structGraph($('#dg'),p,nid=>{stopAuto();if(!nid){if(st.v){st.v=null;upd()}return}st.v=st.v===nid?null:nid;upd()})}upd()});
+ keyH=e=>{if(e.key==='ArrowRight'){stopAuto();go(1)}if(e.key==='ArrowLeft'){stopAuto();go(-1)}};
+ upd()}
+
+/* ── MST 개념 페이지 ── */
+const MT=['MST란?','Prim 따라가기','Kruskal 따라가기','나란히 비교','확인 퀴즈'];
+function mst(tab){const k=SEQ.indexOf('mst');
+ shell(`<header class="phead band"><div class="ptop">${jump()}<a class="home" href="#home">← 개념 지도</a></div><p class="crumb">트리 · MST</p><h1>Prim vs Kruskal</h1><p class="algo">최소 신장 트리를 만드는 두 가지 욕심쟁이(그리디) 방법</p>
+ <nav class="steps five" aria-label="학습 단계">${MT.map((t,i)=>`<a href="#mst-${i+1}" class="${i+1===tab?'on':''}"><b>${i+1}</b>${t}</a>`).join('')}</nav></header><section class="pbody" id="pb"></section>
+ <footer class="pnav">${tab>1?`<a class="btn" href="#mst-${tab-1}">← ${MT[tab-2]}</a>`:`<a class="btn" href="#${SEQ[k-1]}">← ${esc(titleOf(SEQ[k-1]))}</a>`}${tab<5?`<a class="btn pri" href="#mst-${tab+1}">다음: ${MT[tab]} →</a>`:(SEQ[k+1]?`<a class="btn pri" href="#${SEQ[k+1]}">다음: ${esc(titleOf(SEQ[k+1]))} →</a>`:'<a class="btn pri" href="#home">개념 지도로 →</a>')}</footer>`,'Prim vs Kruskal');
+ bindJump('mst');const pb=$('#pb'),G=GRAPHS.G2;const pr=SIMS.prim(P.prim.sim),kr=SIMS.kruskal(P.kruskal.sim);const mstE=kr.rows[kr.rows.length-1].hl.eon;const W=(a,b)=>{const e=G.E.find(e=>(e[0]==a&&e[1]==b)||(e[0]==b&&e[1]==a));return e?e[2]:''};
+ if(tab===1){const S=new Set([1,3]);let showM=false;
+  pb.innerHTML=`<div class="tgrid"><div><div class="fig gfig" id="g"></div><div class="tools"><label class="ctl chk"><input type="checkbox" id="sm"> MST 겹쳐 보기</label><button class="btn" id="rs">나누기 초기화</button></div></div><div class="ctext">
+  <p class="big">신장 트리 = 모든 정점을 잇되 사이클이 없는 간선 모음(정점 V개면 간선 V − 1개). 그중 간선 비용 합이 가장 작은 것이 <b>최소 신장 트리(MST)</b>. 예제 그래프의 MST 비용은 <b>${kr.extra[0].val}</b>.</p>
+  <h3>왜 "가장 싼 것부터"가 통할까 — 자르기 성질</h3><p>정점을 두 무리로 나눠 보자. 두 무리를 잇는 간선 중 가장 싼 것은 MST에 넣어도 손해가 없다. Prim은 "트리 안 / 밖"으로, Kruskal은 "이 간선의 두 끝이 속한 조각"으로 이 성질을 쓴다.</p>
+  <p class="tip">그래프의 정점을 눌러 왼쪽 무리(초록)에 넣거나 빼 보자. 점선 = 두 무리를 잇는 간선, 굵은 초록 = 그중 가장 싼 간선.</p><p class="note" id="cut" aria-live="polite"></p></div></div>`;
+  const g=$('#g');const draw=()=>{const cross=G.E.filter(e=>S.has(e[0])!==S.has(e[1]));let best=null;cross.forEach(e=>{if(!best||e[2]<best[2])best=e});
+   drawGraph(g,G,{on:[...S],ecand:cross.map(e=>ek(e[0],e[1])),ecur:best&&S.size<G.n?[ek(best[0],best[1])]:[],eon:showM?mstE:[]},{click:1});
+   $('#cut').textContent=S.size===0||S.size===G.n?'한쪽 무리가 비어 있다. 정점을 눌러 나눠 보자.':`무리 {${[...S].sort().join(', ')}} ↔ 나머지: 잇는 간선 ${cross.map(e=>`${e[0]}-${e[1]}(${e[2]})`).join(', ')}. 가장 싼 ${best[0]}-${best[1]}(${best[2]})은 MST에 들어갈 수 있다.`;
+   $$('.gn',g).forEach(n=>{n.onclick=()=>{const i=+n.dataset.n;S.has(i)?S.delete(i):S.add(i);draw()};n.onkeydown=e=>{if(e.key==='Enter'){n.onclick()}}})};
+  fig(g,draw);$('#sm').onchange=e=>{showM=e.target.checked;draw()};$('#rs').onclick=()=>{S.clear();S.add(1);S.add(3);draw()};return}
+ if(tab===2||tab===3){const sim=tab===2?pr:{...kr,rows:[{c:['시작','','','','','','0'],hl:{tags:Object.fromEntries([1,2,3,4,5,6].map(v=>[v,'루트 '+v]))},note:'간선을 비용순으로 정렬했다. 모든 정점이 각자 자기 집합.'},...kr.rows]};let i=0;const sorted=G.E.slice().sort((a,b)=>a[2]-b[2]);
+  pb.innerHTML=`<div class="tgrid"><div><div class="fig gfig" id="g"></div><div class="flowbar"><button class="btn" id="b0">처음</button><button class="btn" id="bp" aria-label="이전">←</button><p class="fstep" id="fs" aria-live="polite"></p><button class="btn pri" id="bn" aria-label="다음">→</button></div></div><div class="ctext" id="side2"></div></div>`;
+  const g=$('#g');const draw=()=>{drawGraph(g,G,sim.rows[i].hl);const R=sim.rows[i];$('#fs').textContent=`${i} / ${sim.rows.length-1} · ${R.note}`;
+   if(tab===2){const cand=(R.hl.ecand||[]).map(k=>{const[a,b]=k.split('-');return{a,b,w:W(a,b)}}).sort((x,y)=>x.w-y.w);
+    $('#side2').innerHTML=`<p class="big">Prim은 트리(초록 정점)를 한 덩어리로 키운다. 매번 트리 밖으로 나가는 간선 중 가장 싼 것을 붙인다.</p><p class="kicker">q 안의 후보 (싼 순)</p><div class="qchips">${cand.map((c,k)=>`<span class="${k===0?'top':''}">${c.a}–${c.b} · ${c.w}</span>`).join('')||'<span>비어 있음</span>'}</div><p class="cx"><span>answer</span><b>${R.c[3]}</b></p><p class="tip">실제 코드의 q에는 이미 트리 안으로 들어간 정점을 향한 원소도 남아 있다. 꺼냈을 때 check[next]로 걸러 낸다 (스킵 = 빨간 점선).</p>`}
+   else{const done=new Map();sim.rows.slice(0,i+1).forEach(r=>{done.set(r.c[1],r.c[5])});
+    $('#side2').innerHTML=`<p class="big">Kruskal은 간선을 싼 순서로 하나씩 본다. 두 끝의 루트가 다르면 잇고, 같으면 사이클이라 버린다. 숫자 위 "루트" = find 결과.</p><p class="kicker">정렬된 간선</p><ol class="elist">${sorted.map(e=>{const key=`${e[0]}-${e[1]}`;const s=done.get(key);const now=sim.rows[i].c[1]===key;return`<li class="${now?'now':''} ${s==='O'?'ok':s==='X'?'no':''}"><span>${key}</span><b>${e[2]}</b><em>${s==='O'?'선택':s==='X'?'버림 (사이클)':now?'':'—'}</em></li>`}).join('')}</ol><p class="cx"><span>total</span><b>${sim.rows[i].c[6]}</b></p>`}};
+  const go=d=>{i=Math.max(0,Math.min(sim.rows.length-1,i+d));draw()};$('#bp').onclick=()=>go(-1);$('#bn').onclick=()=>go(1);$('#b0').onclick=()=>{i=0;draw()};keyH=e=>{if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)};fig(g,draw);return}
+ if(tab===4){const po=pr.rows.filter(r=>r.c[2]==='X').map(r=>r.hl.ecur[0]),ko=kr.rows.filter(r=>r.c[5]==='O').map(r=>r.c[1]);let k=0;
+  const lab=(ord)=>(e,cls)=>{const key=ek(e[0],e[1]),j=ord.findIndex(x=>x===key||x===ek(e[1],e[0]));return j>=0&&j<k?`${e[2]} · ${j+1}번째`:String(e[2])};
+  pb.innerHTML=`<div class="tools slide"><label class="ctl" for="kk">고른 간선 수</label><input type="range" id="kk" min="0" max="${G.n-1}" value="0"><b id="kv">0</b></div><div class="duo"><div><h3>Prim</h3><div class="fig gfig" id="ga"></div></div><div><h3>Kruskal</h3><div class="fig gfig" id="gb"></div></div></div>
+  <p class="note">같은 그래프, 같은 결과 트리(합 ${kr.extra[0].val}), 다른 순서. Prim은 1번에서부터 한 덩어리로 번지고, Kruskal은 그래프 여기저기에서 싼 간선부터 조각을 만들어 합친다.</p>
+  <div class="scroll"><table class="cmp"><thead><tr><th>기준</th><th>Prim</th><th>Kruskal</th></tr></thead><tbody>
+  ${[['보는 단위','정점 — 트리에 정점을 하나씩 붙인다','간선 — 싼 간선부터 하나씩 고른다'],['시작','한 정점 (코드에선 1번)','시작점 없음, 가장 싼 간선부터'],['핵심 자료구조','우선순위 큐 + check[]','정렬 + 유니온 파인드'],['사이클 막기','꺼낸 정점이 이미 트리면 continue','find(u) == find(v)면 버림'],['중간 모습','항상 연결된 트리 하나','여러 조각(숲)이 점점 합쳐짐'],['입력 형태','인접 리스트 (mArr)','간선 리스트 (vector<Edge>)'],['시간','O(M log M) · 인접 행렬로 O(V²)도 가능','O(M log M) — 정렬이 대부분'],['유리한 경우','간선이 많은 밀집 그래프','간선이 적은 희소 그래프'],['멈춤','q가 빌 때','V − 1개를 골랐을 때']].map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table></div>`;
+  const ga=$('#ga'),gb=$('#gb');const nodesUpTo=ord=>{const s=new Set();ord.slice(0,k).forEach(x=>x.split('-').forEach(v=>s.add(+v)));return[...s]};
+  const draw=()=>{drawGraph(ga,G,{eon:po.slice(0,k),ecur:k?[po[k-1]]:[],on:k?nodesUpTo(po):[1]},{elabel:lab(po)});drawGraph(gb,G,{eon:ko.slice(0,k),ecur:k?[ko[k-1]]:[],on:nodesUpTo(ko)},{elabel:lab(ko)});$('#kv').textContent=k};
+  $('#kk').oninput=e=>{k=+e.target.value;draw()};fig(ga,draw);fig(gb,draw);return}
+ const Q=[['간선이 아주 많은 그래프가 인접 행렬로 주어졌다. 더 자연스러운 쪽은?',['Prim','Kruskal'],0,'Prim은 간선을 정렬할 필요가 없고, 인접 행렬로 O(V²) 구현도 된다. 간선이 V²에 가까우면 유리.'],
+  ['Kruskal에서 간선 (u, v)를 버리는 조건은?',['find(u) == find(v)','u나 v가 이미 방문됨','비용이 앞 간선보다 큼'],0,'두 끝의 루트가 같으면 이미 이어져 있으므로 사이클이 생긴다.'],
+  ['Prim 코드의 if (check[next]) continue;가 막는 것은?',['사이클','음수 간선','입력 중복'],0,'이미 트리 안인 정점으로 가는 간선을 붙이면 사이클이 된다.'],
+  ['정점 6개 그래프의 MST 간선 수는?',['5','6','9'],0,'트리는 간선이 항상 V − 1개.'],
+  ['Prim이 진행되는 중간 모습은?',['연결된 트리 하나','여러 조각의 숲','정렬된 간선 목록'],0,'Prim은 한 덩어리에 정점을 계속 붙인다.'],
+  ['Kruskal이 진행되는 중간 모습은?',['연결된 트리 하나','여러 조각의 숲','방문 순서 목록'],1,'여기저기서 싼 간선부터 고르므로 조각들이 생겼다가 합쳐진다.'],
+  ['같은 그래프에서 Prim과 Kruskal이 만든 MST의 비용 합은?',['항상 같다','그래프에 따라 다르다','Kruskal이 항상 작다'],0,'동점 간선 때문에 트리 모양은 달라질 수 있어도 최소 합은 하나뿐이다.'],
+  ['priority_queue<pair<int,int>>에 {−비용, 정점}을 넣는 이유는?',['최대 힙을 최소 힙처럼 쓰려고','음수 간선을 처리하려고','정점 번호 순으로 꺼내려고'],0,'priority_queue는 큰 값이 먼저. −를 붙이면 비용이 작은 것이 먼저 나온다.']];
+ let ans=Array(Q.length).fill(-1);const draw=()=>{const sc=ans.filter((a,i)=>a===Q[i][2]).length,dn=ans.filter(a=>a>=0).length;
+  pb.innerHTML=`<p class="score">${dn} / ${Q.length} 문항 · ${sc}개 정답</p><ol class="quiz">${Q.map((q,i)=>`<li><p>${esc(q[0])}</p><div class="opts">${q[1].map((o,j)=>`<button class="opt${ans[i]===j?(j===q[2]?' ok':' no'):''}${ans[i]>=0&&j===q[2]?' ok':''}" data-q="${i}" data-o="${j}">${esc(o)}</button>`).join('')}</div>${ans[i]>=0?`<p class="expl ${ans[i]===q[2]?'ok':'no'}">${ans[i]===q[2]?'정답.':'오답.'} ${esc(q[3])}</p>`:''}</li>`).join('')}</ol><button class="btn" id="qr">다시 풀기</button>`;
+  $$('.opt',pb).forEach(b=>b.onclick=()=>{ans[+b.dataset.q]=+b.dataset.o;draw()});$('#qr',pb).onclick=()=>{ans=ans.map(()=>-1);draw()}};draw()}
+
+/* ── 작업 순서 집중 (위상 정렬) ── */
+const TT=['위상 정렬이란?','작업 한 단계씩','시간표로 보기','확인 퀴즈'];
+function workSteps(){const s=P.work.sim,n=s.work.length,W=[0,...s.work];const a={},ind=Array(n+1).fill(0),d=Array(n+1).fill(0),wk=Array(n+1).fill(0);for(let i=1;i<=n;i++)a[i]=[];
+ const q=[],order=[],eon=[],steps=[],R=k=>{const o=[];for(let i=1;i<=k;i++)o.push(i);return o};
+ const snap=o=>steps.push(Object.assign({wk:wk.slice(),ind:ind.slice(),d:d.slice(),a:Object.fromEntries(Object.entries(a).map(([k,v])=>[k,v.slice()])),q:q.slice(),order:order.slice(),eon:eon.slice(),chg:{},ecur:[],cur:[]},o));
+ snap({ph:'시작',note:'전역 배열이라 a, ind, work, d가 모두 0(빈 목록)으로 시작한다.',pats:'vector<int> a[10001]§int ind[10001]§int work[10001]§int d[10001]'});
+ for(let i=1;i<=n;i++){wk[i]=W[i];const pre=s.pre[i-1];pre.forEach(x=>{a[x].push(i);ind[i]++});
+  snap({ph:'입력',note:`작업 ${i} 읽기: work[${i}] = ${W[i]}. 선행 ${pre.length?pre.join(', ')+` → ${pre.map(x=>`a[${x}]에 ${i}`).join(', ')} 추가, ind[${i}] = ${ind[i]}`:'없음 → ind[${i}]는 0 그대로'}.`,
+   pats:'cin >> work[i]'+(pre.length?'§a[x].push_back(i)§ind[i]+=1':''),chg:{wk:[i],ind:pre.length?[i]:[],a:pre},cur:[i],ecur:pre.map(x=>ek(x,i))})}
+ const z=[];for(let i=1;i<=n;i++){if(ind[i]===0){q.push(i);z.push(i)}d[i]=wk[i]}
+ snap({ph:'초기화',note:`ind가 0인 작업 ${z.join(', ')} → 큐. 그리고 모든 i에 d[i] = work[i] (중괄호 없는 if라 이 줄은 if 밖, 모두에게 실행).`,pats:'if (ind[i]==0)§q.push(i);§d[i]=work[i]',chg:{d:R(n),q:1},cur:z});
+ for(let k=0;k<n;k++){const x=q.shift();order.push(x);
+  snap({ph:'꺼내기',x,note:`큐 맨 앞 ${x} 꺼내기 (${k+1}번째). 선행이 모두 끝났으니 시각 ${d[x]-W[x]}에 시작해 d[${x}] = ${d[x]}에 끝난다. 후속: ${a[x].join(', ')||'없음'}.`,pats:'int x=q.front()§q.pop()',chg:{q:1,order:1},cur:[x]});
+  a[x].forEach(y=>{const before=d[y],cand=d[x]+W[y],up=before<cand;ind[y]--;if(up)d[y]=cand;eon.push(ek(x,y));const pushed=ind[y]===0;if(pushed)q.push(y);
+   snap({ph:'후속 갱신',x,y,note:`${x} → ${y}: ind[${y}] ${ind[y]+1} → ${ind[y]}. d[${x}] + work[${y}] = ${d[x]} + ${W[y]} = ${cand}${up?` > ${before} 이므로 d[${y}] = ${cand}`:` ≤ ${before} 이므로 그대로`}.${pushed?` ind[${y}] = 0 → 큐에 넣는다.`:''}`,
+    pats:'int y=a[x][i]§ind[y]-=1§if(d[y]<d[x]+work[y])'+(up?'§d[y]=d[x]+work[y]':'')+(pushed?'§if (ind[y]==0)§q.push(y);':''),chg:{ind:[y],d:up?[y]:[],q:pushed?1:0},cur:[x],tgt:[y],ecur:[ek(x,y)],cmp:{x,y,dx:d[x],wy:W[y],before,cand,up}})})}
+ const ans=Math.max(...d.slice(1));snap({ph:'답',note:`모든 작업을 처리했다. ans = d의 최댓값 = ${ans}. 모든 작업이 끝나는 가장 빠른 시각.`,pats:'int ans=0§if (ans<d[i])§ans=d[i];§cout << ans',ans});
+ return{steps,n,W,pre:s.pre}}
+
+function workPlan(){const{n,W,pre}=workSteps();const d=Array(n+1).fill(0),st=Array(n+1).fill(0),by=Array(n+1).fill(null);
+ for(let i=1;i<=n;i++){let s=0;pre[i-1].forEach(x=>{if(d[x]>s){s=d[x];by[i]=x}});st[i]=s;d[i]=s+W[i]}
+ const end=Math.max(...d.slice(1));const crit=new Set();let c=d.indexOf(end);while(c){crit.add(c);c=by[c]}
+ return{n,W,pre,d,st,by,end,crit}}
+
+function topoPage(tab){const k=SEQ.indexOf('topo');const G=GRAPHS.WORK,WS=workSteps(),lab={};for(let i=1;i<=WS.n;i++)lab[i]=`${i} (${WS.W[i]})`;
+ shell(`<header class="phead band"><div class="ptop"><a class="home" href="#home">← 개념 지도</a><a class="home" href="#work">'작업' 문제 4단계로 →</a></div><p class="crumb">DAG · 위상 정렬</p><h1>작업 순서 집중</h1><p class="algo">선행 작업이 끝나야 시작할 수 있을 때, 어떤 순서로 처리하고 언제 모두 끝나는가</p>
+ <nav class="steps" aria-label="학습 단계">${TT.map((t,i)=>`<a href="#topo-${i+1}" class="${i+1===tab?'on':''}" aria-current="${i+1===tab?'step':'false'}"><b>${i+1}</b>${t}</a>`).join('')}</nav></header><section class="pbody" id="pb"></section>
+ <footer class="pnav">${tab>1?`<a class="btn" href="#topo-${tab-1}">← ${TT[tab-2]}</a>`:k>0?`<a class="btn" href="#${SEQ[k-1]}">← ${esc(titleOf(SEQ[k-1]))}</a>`:'<span></span>'}${tab<4?`<a class="btn pri" href="#topo-${tab+1}">다음: ${TT[tab]} →</a>`:SEQ[k+1]?`<a class="btn pri" href="#${SEQ[k+1]}">다음: ${esc(titleOf(SEQ[k+1]))} →</a>`:'<a class="btn pri" href="#home">개념 지도로 →</a>'}</footer>`,'작업 순서 집중');
+ const pb=$('#pb');
+ if(tab===1)return topoIntro(pb,G,WS,lab);if(tab===2)return topoRun(pb,G,WS,lab);if(tab===3)return topoGantt(pb);return topoQuiz(pb)}
+
+function topoIntro(pb,G,WS,lab){const n=WS.n,pre=WS.pre,done=[];let msg='';
+ pb.innerHTML=`<div class="tgrid"><div><p class="eyebrow">직접 순서 만들기 — 지금 시작할 수 있는 작업을 눌러 보자</p><div class="fig gfig" id="g"></div><div class="qrow"><span class="aname">내 순서</span><div class="aq" id="mine"></div></div><p class="score" id="gm" aria-live="polite"></p><div class="tools"><button class="btn" id="gu">한 칸 되돌리기</button><button class="btn" id="gr">처음부터</button><button class="btn" id="gh">힌트: 지금 가능한 작업</button></div></div>
+ <div class="ctext"><p class="big">위상 정렬 = 화살표 방향을 거스르지 않는 일렬 순서. "1이 끝나야 2"라면 순서에서 1이 2보다 앞에 와야 한다.</p>
+ ${fold('진입 차수 ind[ ]',`<p><b>ind[i]</b> = 작업 i가 아직 기다리는 선행 작업 수. 그래프에서 i로 들어오는 화살표 개수다. ind가 0이면 지금 바로 시작할 수 있다.</p>`)}
+ ${fold('큐 규칙 (Kahn 알고리즘)',`<ol class="keys"><li>ind가 0인 작업을 모두 큐에 넣는다.</li><li>큐에서 하나 꺼낸다 → 순서에 붙인다.</li><li>그 작업의 후속 y마다 ind[y] −1. 0이 되면 큐에 넣는다.</li><li>큐가 빌 때까지 반복. DAG라면 정확히 n번 꺼낸다.</li></ol>`)}
+ ${fold('작업 문제는 여기에 하나를 더한다',`<p><b>d[i]</b> = 작업 i가 끝나는 가장 빠른 시각. 처음엔 d[i] = work[i]. x를 꺼낼 때 후속 y마다 <code>d[y] = max(d[y], d[x] + work[y])</code>. 선행 중 <b>가장 늦게 끝나는 것</b>이 y의 시작 시각을 정하기 때문에 max다.</p><p>답 = d의 최댓값.</p>`)}
+ ${fold('왜 사이클이 있으면 안 될까',`<p>1 → 2 → 1처럼 돌면 둘 다 ind가 0이 될 수 없어 영원히 큐에 못 들어간다. 그래서 위상 정렬은 DAG에서만 된다.</p>`,{open:false})}</div></div>`;
+ const g=$('#g');
+ function remInd(i){return pre[i-1].filter(x=>!done.includes(x)).length}
+ const draw=()=>{const tags={},avail=[];for(let i=1;i<=n;i++){if(done.includes(i))tags[i]=`${done.indexOf(i)+1}번째`;else{const r=remInd(i);tags[i]=`ind ${r}`;if(!r)avail.push(i)}}
+  const eon=G.E.filter(e=>done.includes(e[0])).map(e=>ek(e[0],e[1]));
+  drawGraph(g,G,{on:done,inq:avail,eon,tags},{click:1,labels:lab});
+  $('#mine').innerHTML=done.length?done.map(x=>`<span>${x}</span>`).join(''):'<em>아직 없음</em>';
+  $('#gm').innerHTML=msg||(done.length===n?`완성! 순서 ${done.join(' → ')}. 코드의 큐는 ${WS.steps[WS.steps.length-1].order.join(' → ')} 순으로 꺼낸다 — 위상 순서는 여러 개일 수 있다.`:'점선 테두리 = 지금 시작 가능 (ind 0).');
+  $$('.gn',g).forEach(el=>{el.onclick=()=>pick(+el.dataset.n);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(+el.dataset.n)}}})};
+ function pick(i){if(done.includes(i)){msg=`${i}은 이미 순서에 있다.`}else{const w=pre[i-1].filter(x=>!done.includes(x));if(w.length){msg=`<span class="bad">아직 안 된다: ${i}은 ${w.join(', ')}이(가) 끝나야 시작할 수 있다 (ind ${w.length}).</span>`;const el=$(`.gn[data-n="${i}"]`,g);if(el&&!RM)el.animate([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:280})}else{done.push(i);msg=''}}draw()}
+ $('#gu').onclick=()=>{done.pop();msg='';draw()};$('#gr').onclick=()=>{done.length=0;msg='';draw()};
+ $('#gh').onclick=()=>{const av=[];for(let i=1;i<=n;i++)if(!done.includes(i)&&!remInd(i))av.push(i);msg=av.length?`지금 가능한 작업: ${av.join(', ')}`:'모두 끝났다.';draw()};
+ fig(g,draw)}
+
+function topoRun(pb,G,WS,lab){const S=WS.steps,n=WS.n,L=linesOf(P.work);let i=0,play=null,pred=false,pend=null;
+ pb.innerHTML=`<div class="run"><div class="rleft"><div class="player"><button class="btn sm" id="pf" aria-label="처음">⏮</button><button class="btn sm" id="pv" aria-label="이전 단계">◀</button><button class="btn sm pri" id="pa">▶ 재생</button><button class="btn sm" id="pz" aria-label="다음 단계">▶|</button><input type="range" id="pr" min="0" max="${S.length-1}" value="0" aria-label="단계"><span class="pc" id="pc"></span></div>
+ <label class="ctl chk pred"><input type="checkbox" id="pd"> 예측 모드 — 다음 단계로 갈 때 바뀔 ind·d 값을 먼저 적어 보기</label>
+ <p class="phase" id="ph"></p><div class="fig gfig" id="g"></div><div class="glegend"><span><i class="lg-cur"></i>지금 꺼낸 x</span><span><i class="lg-tgt"></i>갱신 중인 y</span><span><i class="lg-inq"></i>큐 안</span><span><i class="lg-on"></i>처리 끝</span></div>
+ <div class="cmpbox" id="cmp"></div><p class="stepnote" id="nt" aria-live="polite"></p></div>
+ <div class="rright"><div class="arrs big" id="ar"></div>${fold('코드 (지금 실행 중인 줄)',`<div class="scroll sc" id="sc">${codeHTML(L,null)}</div>`,{cls:'codef'})}</div></div>`;
+ const g=$('#g');
+ function cells(name,arr,key,st,isIn){const ch=new Set(st.chg[key]||[]);let h=`<div class="arow"><span class="aname">${name}</span><div class="acells">`;
+  for(let k=1;k<=n;k++){const inp=isIn&&ch.has(k);h+=`<div class="ac${ch.has(k)?' chg':''}${st.x===k?' pick':''}${st.y===k?' tgt':''}"><i>${k}</i>${inp?`<input class="pin" data-k="${key}" data-i="${k}" inputmode="numeric" aria-label="${name.replace(/[ \[\]]/g,'')}[${k}] 예측" autocomplete="off">`:`<b>${arr[k]}</b>`}</div>`}return h+'</div></div>'}
+ function render(){const st=S[i],prev=S[i-1]||st,isIn=!!pend;
+  const inq=st.q,tags={};for(let k=1;k<=n;k++)tags[k]=st.ph==='시작'||st.ph==='입력'?`ind ${isIn&&(st.chg.ind||[]).includes(k)?'?':st.ind[k]}`:`ind ${isIn&&(st.chg.ind||[]).includes(k)?'?':st.ind[k]} · d ${isIn&&(st.chg.d||[]).includes(k)?'?':st.d[k]}`;
+  drawGraph(g,G,{cur:st.cur,tgt:st.tgt||[],on:st.order.filter(x=>!(st.cur||[]).includes(x)),inq,eon:st.eon,ecur:st.ecur,tags},{labels:lab});
+  $('#ph').innerHTML=`<b>${esc(st.ph)}</b> 단계`;$('#pc').textContent=`${i+1} / ${S.length}`;$('#pr').value=i;
+  $('#nt').textContent=isIn?'바뀔 칸(?)의 값을 적고 ▶|(또는 Enter)를 눌러 확인한다.':st.note;
+  const c=st.cmp;$('#cmp').innerHTML=c?`<div class="cmpv"><span>지금 d[${c.y}]</span><b>${isIn?'':c.before}</b></div><div class="vs">vs</div><div class="cmpv"><span>d[${c.x}] + work[${c.y}]</span><b>${c.dx} + ${c.wy} = ${c.cand}</b></div><div class="vs">→</div><div class="cmpv res"><span>새 d[${c.y}] = max</span><b>${isIn&&(st.chg.d||[]).length?'?':Math.max(c.before,c.cand)}</b></div>`:st.ans!=null?`<div class="cmpv res"><span>ans = max(d[1..${n}])</span><b>${st.ans}</b></div>`:'';
+  $('#cmp').classList.toggle('on',!!(c||st.ans!=null));
+  const adj=`<div class="arow"><span class="aname">a[ ] 후속 목록</span><div class="adj">${Array.from({length:n},(_,k)=>k+1).map(k=>`<div class="${(st.chg.a||[]).includes(k)?'chg':''}${st.x===k?' pick':''}"><i>a[${k}]</i>${st.a[k].map(y=>`<span class="${st.y===y&&st.x===k?'tgt':''}">${y}</span>`).join('')||'<em>—</em>'}</div>`).join('')}</div></div>`;
+  $('#ar').innerHTML=`<p class="eyebrow">배열이 채워지는 모습 <span class="lg"><i class="chg"></i>방금 바뀜 <i class="pick"></i>x <i class="tgt"></i>y</span></p>`+cells('work[ ]',st.wk,'wk',st,false)+cells('ind[ ]',st.ind,'ind',st,isIn)+cells('d[ ]',st.d,'d',st,isIn)+adj+
+   `<div class="arow"><span class="aname">큐 q (앞 → 뒤)</span><div class="aq${st.chg.q?' chg':''}">${st.q.length?st.q.map(x=>`<span>${x}</span>`).join(''):'<em>비어 있음</em>'}</div></div><div class="arow"><span class="aname">꺼낸 순서 = 위상 순서</span><div class="aq ord${st.chg.order?' chg':''}">${st.order.length?st.order.map(x=>`<span>${x}</span>`).join(''):'<em>아직 없음</em>'}</div></div>`;
+  const hs=matchSet(L,st.pats);$$('#sc .cl').forEach(d=>d.classList.toggle('hi',hs.has(+d.dataset.i)));const f=$('#sc .cl.hi');if(f){const sc=$('#sc');sc.scrollTo({top:Math.max(0,f.offsetTop-80),behavior:RM?'auto':'smooth'})}
+  const ins=$$('.pin',pb);ins.forEach(x=>x.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();step(1)}}));if(ins[0])ins[0].focus({preventScroll:true})}
+ const needs=st=>pred&&((st.chg.ind||[]).length&&st.ph!=='입력'||(st.chg.d||[]).length&&st.ph==='후속 갱신');
+ function go(j){pend=null;i=Math.max(0,Math.min(S.length-1,j));render()}
+ function step(dir){if(dir<0){go(i-1);return}
+  if(pend){const st=S[i];let all=true;$$('.pin',pb).forEach(x=>{const ans=String(x.dataset.k==='ind'?st.ind[x.dataset.i]:st.d[x.dataset.i]);const okk=x.value.trim()===ans;x.classList.toggle('ok',okk);x.classList.toggle('no',!okk);if(!okk)all=false});
+   pend.tries++;if(all||pend.tries>=2){const m=all?'정답!':'정답을 보여 준다.';pend=null;render();$('#nt').textContent=m+' '+S[i].note}else $('#nt').textContent='빨간 칸을 다시 생각해 보자. 한 번 더 틀리면 정답을 보여 준다.';return}
+  if(i>=S.length-1)return;i++;if(needs(S[i]))pend={tries:0};render()}
+ const stopP=()=>{if(play){clearInterval(play);play=null;$('#pa').textContent='▶ 재생'}};
+ $('#pf').onclick=()=>{stopP();go(0)};$('#pv').onclick=()=>{stopP();step(-1)};$('#pz').onclick=()=>{stopP();step(1)};$('#pr').oninput=e=>{stopP();go(+e.target.value)};
+ $('#pa').onclick=()=>{if(play)return stopP();if(i>=S.length-1)go(0);$('#pa').textContent='■ 멈춤';play=setInterval(()=>{if(i>=S.length-1||pend)return stopP();step(1)},1500);timers.push(play)};
+ $('#pd').onchange=e=>{pred=e.target.checked;stopP();pend=null;render()};
+ keyH=e=>{if(e.key==='ArrowRight'){stopP();step(1)}if(e.key==='ArrowLeft'){stopP();step(-1)}};
+ fig(g,render)}
+
+function topoGantt(pb){const PL=workPlan(),n=PL.n;let t=PL.end,play=null;
+ pb.innerHTML=`<p class="big">d[i]를 시간표로 그리면 "작업"의 답이 바로 보인다. 막대 하나 = 작업 하나, 왼쪽 끝 = 시작 시각, 오른쪽 끝 = d[i]. 남색 막대를 따라가면 가장 긴 길(임계 경로)이고, 그 끝이 답 <b>${PL.end}</b>.</p>
+ <div class="player"><button class="btn sm pri" id="ta">▶ 시간 흐르게</button><input type="range" id="tr" min="0" max="${PL.end}" value="${t}" aria-label="시각"><span class="pc" id="tc"></span></div>
+ <div class="fig ganttfig" id="gt"></div><p class="stepnote" id="tn" aria-live="polite"></p>
+ ${fold('작업마다 시작 시각이 정해지는 이유',`<div class="scroll"><table class="cmp"><thead><tr><th>작업</th><th>선행 (끝나는 시각)</th><th>시작 = 선행 중 가장 늦은 끝</th><th>d = 시작 + work</th></tr></thead><tbody>${Array.from({length:n},(_,k)=>k+1).map(i=>`<tr class="${PL.crit.has(i)?'crit':''}"><th>${i}${PL.crit.has(i)?' ★':''}</th><td>${PL.pre[i-1].length?PL.pre[i-1].map(x=>`${x} (${PL.d[x]})`).join(', '):'없음'}</td><td>${PL.st[i]}${PL.by[i]?` ← ${PL.by[i]}번`:''}</td><td>${PL.st[i]} + ${PL.W[i]} = <b>${PL.d[i]}</b></td></tr>`).join('')}</tbody></table></div><p class="note">★ = 임계 경로 ${[...PL.crit].sort((a,b)=>PL.d[a]-PL.d[b]).join(' → ')}. 이 중 하나라도 늦어지면 전체가 늦어진다.</p>`)}`;
+ const el=$('#gt');
+ function draw(){const W=el.clientWidth||640,rh=34,top=30,left=58,right=18,H=top+n*rh+30;if(Math.abs(el.clientHeight-H)>1)el.style.height=H+'px';const sx=v=>left+v/PL.end*(W-left-right);
+  let s='';for(let v=0;v<=PL.end;v++){const x=sx(v);s+=`<line class="gx-l${v%5?'':' maj'}" x1="${x.toFixed(1)}" y1="${top-6}" x2="${x.toFixed(1)}" y2="${top+n*rh}"/>`;if(v%5===0||v===PL.end)s+=`<text class="gx-t" x="${x.toFixed(1)}" y="${top-12}" text-anchor="middle">${v}</text>`}
+  for(let i=1;i<=n;i++){const y=top+(i-1)*rh+6,x0=sx(PL.st[i]),x1=sx(PL.d[i]),fill=Math.max(x0,Math.min(x1,sx(t)));const run=t>PL.st[i]&&t<PL.d[i],dn=t>=PL.d[i];
+   s+=`<text class="gk" x="${left-10}" y="${y+16}" text-anchor="end">${i}</text><rect class="gb${PL.crit.has(i)?' crit':''}" x="${x0.toFixed(1)}" y="${y}" width="${(x1-x0).toFixed(1)}" height="${rh-12}" rx="5"/><rect class="gf${PL.crit.has(i)?' crit':''}${run?' run':''}" x="${x0.toFixed(1)}" y="${y}" width="${(fill-x0).toFixed(1)}" height="${rh-12}" rx="5"/><text class="gl${dn?' dn':''}" x="${(x1+6).toFixed(1)}" y="${y+16}">${dn?'d='+PL.d[i]:''}</text>`;
+   if(PL.by[i]){const p=PL.by[i],py=top+(p-1)*rh+6+(rh-12)/2;s+=`<path class="gdep${PL.crit.has(i)&&PL.crit.has(p)?' crit':''}" d="M${sx(PL.d[p]).toFixed(1)},${py.toFixed(1)} V${(y+(rh-12)/2).toFixed(1)} H${(x0-2).toFixed(1)}"/>`}}
+  const cx=sx(t);s+=`<line class="gnow" x1="${cx.toFixed(1)}" y1="${top-6}" x2="${cx.toFixed(1)}" y2="${top+n*rh}"/>`;
+  setSVG(el,`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`);
+  const run=[],dn=[];for(let i=1;i<=n;i++){if(t>=PL.d[i])dn.push(i);else if(t>=PL.st[i])run.push(i)}
+  $('#tc').textContent=`시각 ${t}`;$('#tr').value=t;$('#tn').textContent=`시각 ${t}: 진행 중 ${run.join(', ')||'없음'} · 끝남 ${dn.join(', ')||'없음'}${t>=PL.end?` — 모든 작업 끝 (답 ${PL.end})`:''}`}
+ const stopP=()=>{if(play){clearInterval(play);play=null;$('#ta').textContent='▶ 시간 흐르게'}};
+ $('#tr').oninput=e=>{stopP();t=+e.target.value;draw()};
+ $('#ta').onclick=()=>{if(play)return stopP();if(t>=PL.end)t=0;$('#ta').textContent='■ 멈춤';play=setInterval(()=>{if(t>=PL.end)return stopP();t++;draw()},450);timers.push(play);draw()};
+ fig(el,draw)}
+
+function topoQuiz(pb){const Q=[['ind[i]가 뜻하는 것은?',['i가 아직 기다리는 선행 작업 수','i의 후속 작업 수','i가 끝나는 시각'],0,'i로 들어오는 화살표 중 아직 처리 안 된 것의 개수. 0이면 바로 시작할 수 있다.'],
+ ['큐에 처음 들어가는 작업은?',['ind가 0인 작업 전부','작업 1만','work가 가장 작은 작업'],0,'선행이 없는 작업은 모두 처음부터 시작할 수 있다.'],
+ ['x를 꺼낸 뒤 후속 y에 하는 일의 순서로 맞는 것은?',['ind[y] −1 → d[y] 갱신 → ind[y]==0이면 push','push → ind[y] −1 → d[y] 갱신','d[y] 갱신 → push → ind[y] −1'],0,'코드 순서: ind[y]-=1; if(d[y]<d[x]+work[y]) d[y]=...; if(ind[y]==0) q.push(y);'],
+ ['d[y] 갱신에 max를 쓰는 이유는?',['선행 중 가장 늦게 끝나는 것이 y의 시작을 정하므로','가장 빨리 끝나는 선행에 맞추려고','음수 시간을 막으려고'],0,'y는 선행이 "모두" 끝나야 시작한다. 그러니 가장 늦은 끝이 기준.'],
+ ['작업 5(시간 1)의 선행이 2(d=6), 4(d=11)이다. d[5]는?',['12','7','18'],0,'max(6, 11) + 1 = 12.'],
+ ['for 안의 if (ind[i]==0) q.push(i); 다음 줄 d[i]=work[i];는 언제 실행되나?',['모든 i에 대해','ind[i]가 0일 때만','실행되지 않는다'],0,'중괄호 없는 if는 바로 다음 한 문장만 묶는다. d[i]=work[i]는 if 밖.'],
+ ['예제의 답 23은 무엇인가?',['모든 작업이 끝나는 가장 빠른 시각','work의 합','큐에서 꺼낸 횟수'],0,'d의 최댓값 = 임계 경로 1 → 4 → 6 → 7의 길이 5 + 6 + 8 + 4.'],
+ ['그래프에 사이클이 있으면?',['사이클 위 작업은 ind가 0이 안 돼 큐에 못 들어간다','무한 루프가 돈다','결과가 똑같다'],0,'그래서 위상 정렬은 DAG에서만 된다. 꺼낸 개수가 n보다 적으면 사이클이 있다는 뜻.'],
+ ['같은 그래프에서 큐 대신 우선순위 큐(작은 번호 먼저)를 쓰면?',['위상 순서가 달라질 수 있다','d 값이 달라진다','위상 정렬이 아니게 된다'],0,'문제집이 이 경우. 순서만 바뀌고 "선행 먼저" 규칙은 그대로다.']];
+ let ans=Array(Q.length).fill(-1);const draw=()=>{const sc=ans.filter((a,i)=>a===Q[i][2]).length,dn=ans.filter(a=>a>=0).length;
+  pb.innerHTML=`<p class="score">${dn} / ${Q.length} 문항 · ${sc}개 정답</p><ol class="quiz">${Q.map((q,i)=>`<li><p>${esc(q[0])}</p><div class="opts">${q[1].map((_,jj)=>(jj+i)%q[1].length).map(j=>[q[1][j],j]).map(([o,j])=>`<button class="opt${ans[i]===j?(j===q[2]?' ok':' no'):''}${ans[i]>=0&&j===q[2]?' ok':''}" data-q="${i}" data-o="${j}">${esc(o)}</button>`).join('')}</div>${ans[i]>=0?`<p class="expl ${ans[i]===q[2]?'ok':'no'}">${ans[i]===q[2]?'정답.':'오답.'} ${esc(q[3])}</p>`:''}</li>`).join('')}</ol><button class="btn" id="qr">다시 풀기</button>`;
+  $$('.opt',pb).forEach(b=>b.onclick=()=>{ans[+b.dataset.q]=+b.dataset.o;draw()});$('#qr',pb).onclick=()=>{ans=ans.map(()=>-1);draw()}};draw()}
+
+
+/* ── 라우터 ── */
+function route(){cleanup();const h=location.hash.slice(1)||'home';let m;
+ if((m=h.match(/^mst(?:-(\d))?$/)))mst(Math.min(5,+(m[1]||1)));
+ else if((m=h.match(/^topo(?:-(\d))?$/)))topoPage(Math.min(4,Math.max(1,+(m[1]||1))));
+ else if((m=h.match(/^([a-z0-9]+?)(?:-(\d))?$/))&&P[m[1]])prob(m[1],Math.min(4,Math.max(1,+(m[2]||1))));
+ else home();
+ document.body.classList.remove('side-open');window.scrollTo(0,0);
+ const mn=$('#main');if(mn&&!RM)mn.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.2,.7,.2,1)'})}
+window.addEventListener('hashchange',route);route();
+}
