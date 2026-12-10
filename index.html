@@ -430,6 +430,35 @@ input.pin.ok{background:var(--mint)}input.pin.no{background:color-mix(in srgb,va
 .vfold .fold-in{max-height:min(46vh,460px);overflow:auto}
 @media(max-width:1100px){.story{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.story{padding:14px}.st-text{font-size:16px}.sfig{height:240px}}
+/* 코드 따라 실행 · 한눈에 보기 */
+.spd{display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--mute)}.spd>span{margin-right:4px}
+.spd button{min-height:36px;min-width:46px;padding:4px 10px;border:1.5px solid var(--line2);border-radius:9px;background:var(--bg);font:600 14px var(--fm);color:var(--ink);cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.spd button:hover{border-color:var(--navy)}.spd button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.wtools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 6px}
+.saybox{border:1.5px solid var(--navy);border-radius:14px;padding:12px 14px 10px;margin-bottom:14px;background:var(--bg);box-shadow:0 12px 30px -22px rgba(15,30,69,.5)}
+.saybox .eyebrow{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.saybox .ln{font:500 12px var(--fm);color:var(--mute);letter-spacing:0;text-transform:none}
+.sy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--soft);margin-top:6px;border-left:3px solid var(--line2)}
+.sy code{font:14px/1.5 var(--fm);grid-column:1;overflow-wrap:anywhere}
+.sy .sv{grid-column:1;font:600 15px/1.5 var(--fm);color:var(--ink)}.sy .sv i{font-style:normal;color:var(--mute);margin-right:6px}
+.sy .tf{grid-column:2;grid-row:1/span 2}
+.sy.t{border-left-color:#1f9d6a}.sy.f{border-left-color:#c2413b}
+.tf{display:inline-block;padding:2px 9px;border-radius:20px;font:700 12px var(--fb);color:#fff;vertical-align:1px}.tf.t{background:#1f9d6a}.tf.f{background:#c2413b}
+.cl.now{box-shadow:inset 5px 0 0 var(--hot)}
+.walk .rright .arrs{margin-bottom:12px}.walk .arow{grid-template-columns:6.5em minmax(0,1fr)}.walk .ac{min-width:38px}
+.herob{margin-top:18px}
+.ovbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.ovgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}
+.ovc{display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:16px;padding:14px 16px 16px;background:var(--bg);transition:border-color .2s,box-shadow .3s}
+.ovc:hover{border-color:var(--line2);box-shadow:0 14px 34px -22px rgba(15,30,69,.45)}
+.ovc header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}.ovc h3{margin:0;font-size:18px}
+.bds{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.bd{font:600 12px var(--fm);padding:3px 8px;border-radius:8px;border:1px solid var(--line2);color:var(--mute);white-space:nowrap}.bd.hot{border-color:var(--navy);color:var(--navy);background:color-mix(in srgb,var(--navy) 10%,transparent)}
+.ovf{height:230px;min-height:0;border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}
+.ovf .board{width:auto;height:190px;margin:12px auto 0}.ovf .bcap{display:none}
+.ovph{display:flex;justify-content:space-between;margin:10px 0 2px;font-size:13px;color:var(--mute)}.ovph b{color:var(--ink)}
+.ovcap{font-size:14px;min-height:4.2em;margin:0 0 6px;color:var(--ink)}.ovcap code{font:600 13px var(--fm);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-right:4px}
+.ovc ul{margin:4px 0 14px;padding-left:18px;font-size:14px;color:var(--mute)}.ovc li{margin:2px 0}
+.ovc .btn{margin-top:auto;align-self:flex-start}
 @media(max-width:1100px){.run{grid-template-columns:minmax(0,1fr)}.rright{position:static}}
 @media(max-width:600px){.arow{grid-template-columns:minmax(0,1fr);gap:4px}.ac{min-width:38px}.ac b{font-size:14px}}
 @media(max-width:1100px){.sgrid,.trace,.cgrid,.tgrid{grid-template-columns:minmax(0,1fr)}.vis,.scode,.cside{position:static;max-height:none}.sc{max-height:420px}.mapgrid{grid-template-columns:minmax(0,1fr)}}
@@ -466,6 +495,7 @@ input.pin.ok{background:var(--mint)}input.pin.no{background:color-mix(in srgb,va
 <script src="sim.js"></script>
 <script src="guide.js"></script>
 <script src="graph.js"></script>
+<script src="walk.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
