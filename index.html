@@ -578,16 +578,32 @@ code,pre{word-break:normal;overflow-wrap:normal}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style>
+<style>html.locked body>*:not(#gate){display:none!important}
+#gate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#07090f);padding:20px}
+#gate form{width:min(100%,360px);display:grid;gap:12px;text-align:center}
+#gate h1{font-size:24px;margin:0}#gate p{margin:0;color:var(--mute,#9aa4b8);font-size:15px}
+#gate input{font-size:17px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line2,#323c55);background:var(--soft,#0e1424);color:var(--ink,#e9ecf3);text-align:center}
+#gate button{font-size:16px;font-weight:700;padding:12px;border-radius:12px;border:0;background:var(--navy,#2547b0);color:#fff;cursor:pointer}
+#gate .err{color:var(--bad,#ff8a8a);min-height:1.4em}
+#gate.shake form{animation:gshake .35s}@keyframes gshake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}</style>
+<script>(function(){var H='afa133674f40bcab213e28622b32102602228634654badc6f533bc9ed1e2065d',K='algo-unlock';
+if(localStorage.getItem(K)===H)return;document.documentElement.classList.add('locked');
+async function h(v){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('algo-notes:'+v));return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0')}).join('')}
+document.addEventListener('DOMContentLoaded',function(){var g=document.createElement('div');g.id='gate';
+g.innerHTML='<form><h1>알고리즘 학습 노트</h1><p>비밀번호를 입력해 주세요</p><input type="password" autocomplete="current-password" aria-label="비밀번호" autofocus><button type="submit">들어가기</button><p class="err" aria-live="polite"></p></form>';
+document.body.appendChild(g);var f=g.querySelector('form'),i=g.querySelector('input'),e=g.querySelector('.err');i.focus();
+f.onsubmit=async function(ev){ev.preventDefault();if(await h(i.value)===H){localStorage.setItem(K,H);document.documentElement.classList.remove('locked');g.remove();dispatchEvent(new Event('resize'))}
+else{e.textContent='비밀번호가 틀렸어요';g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake');i.select()}}})})()</script>
 </head>
 <body>
 <div id="app"><p style="padding:24px">불러오는 중…</p></div>
-<script src="data.js?v=20261212d"></script>
-<script src="sim.js?v=20261212d"></script>
-<script src="guide.js?v=20261212d"></script>
-<script src="lgy.js?v=20261212d"></script>
-<script src="graph.js?v=20261212d"></script>
-<script src="walk.js?v=20261212d"></script>
-<script src="sample.js?v=20261212d"></script>
-<script src="app.js?v=20261212d"></script>
+<script src="data.js?v=20261212e"></script>
+<script src="sim.js?v=20261212e"></script>
+<script src="guide.js?v=20261212e"></script>
+<script src="lgy.js?v=20261212e"></script>
+<script src="graph.js?v=20261212e"></script>
+<script src="walk.js?v=20261212e"></script>
+<script src="sample.js?v=20261212e"></script>
+<script src="app.js?v=20261212e"></script>
 </body>
 </html>
