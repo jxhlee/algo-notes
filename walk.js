@@ -167,5 +167,5 @@ W.bf=(s,pi)=>{const P0=s.presets[pi||0],n=P0.n,wm=!!s.worm,R=mk(SIMS.bf(s,pi).vi
  R.add({L:wm?[56]:neg?[45,46]:[49,50,51,52,53],ph:'출력',say:[['cout',ans]],note:wm?(neg?'시간이 줄어든 채 출발점으로 돌아올 수 있다 → YES.':'음수 사이클이 없다 → NO.'):(neg?'음수 사이클 → −1 하나만 출력.':'2~n번 도시까지의 최단 시간 (못 가면 −1).'),hl:{tags:tags()},...st()});
  return R};
 
-return(p,pi)=>{const f=W[p.sim.t];return f?f(p.sim,pi):null};
+return(p,pi)=>{const f=W[p.sim.t]||(typeof WALK_X!=="undefined"&&WALK_X[p.sim.t]);return f?f(p.sim,pi):null};
 })();

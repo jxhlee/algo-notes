@@ -81,6 +81,7 @@ function binLayout(root,L,R){const out=[];let c=0;const go=(id,d)=>{if(id==null)
 
 /* ── 시각화: 표의 한 줄 상태 ── */
 function drawVis(el,sim,row,extra){const v=sim.vis,h=row?row.hl:{};
+ if(v.type==='mushi')return drawMushi(el,v.s,h);if(v.type==='mgrid')return drawMgrid(el,v,h);if(v.type==='dom')return drawDom(el,v,h);
  if(v.type==='graph')return drawGraph(el,v.g,h,{labels:v.labels});
  if(v.type==='rtree'){const nd=v.nodes,kids=id=>nd.filter(n=>n.p===id).map(n=>n.id);const path=new Set(h.path||[]),done=new Set(h.done||[]);const ord={};(h.done||[]).forEach((id,i)=>ord[id]=i+1);
   const lay=leafLayout(nd,kids,[0]).map(q=>{const n=nd[q.id];return{...q,l:n.l,cls:q.id===h.node?'cur':path.has(q.id)?'on':done.has(q.id)?'done':'',tag:ord[q.id]!=null?'#'+ord[q.id]:null}});
@@ -95,6 +96,41 @@ function drawVis(el,sim,row,extra){const v=sim.vis,h=row?row.hl:{};
  if(v.type==='board'){const n=v.n,qc=h.qc||[],[cr,cc]=h.cur||[-1,-1];let s='<div class="board" style="--n:'+n+'">';
   for(let r=0;r<n;r++)for(let c=0;c<n;c++){const q=qc[r]===c&&r<qc.length;const isCur=r===cr&&c===cc;s+=`<div class="sq${(r+c)%2?' dk':''}${isCur?(h.ok?' ok':' no'):''}">${q?'♛':''}</div>`}
   el.innerHTML=s+'</div>'+(h.cur?`<p class="bcap">queen_col = [${qc.map((x,i)=>i<=cr?x:'').join(', ')}]</p>`:'');return}}
+
+
+/* ── 이가연 선생님 문제 그림: 세로셈 · 미로 격자 · 도미노 판 ── */
+function setHTML(el,html){const old=el.firstElementChild;const t=document.createElement('div');t.innerHTML=html;const nw=t.firstElementChild;
+ if(!old||old.tagName!==nw.tagName){el.replaceChildren(nw);return}
+ const a=[old,...old.querySelectorAll('*')],b=[nw,...nw.querySelectorAll('*')];
+ if(a.length!==b.length||a.some((x,i)=>x.tagName!==b[i].tagName)){el.replaceChildren(nw);return}
+ a.forEach((x,i)=>{const y=b[i];[...x.attributes].forEach(at=>{if(!y.hasAttribute(at.name))x.removeAttribute(at.name)});[...y.attributes].forEach(at=>{if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value)});if(!y.children.length&&x.textContent!==y.textContent)x.textContent=y.textContent})}
+function drawMushi(el,s,h){h=h||{};const okv=(v,p)=>{if(v.length!==p.length)return false;for(let i=0;i<v.length;i++)if(p[i]!=='*'&&p[i]!==v[i])return false;return true};
+ const R=[['pc',s.hi,h.pcv,0,'피승수'],['pl',s.jo,h.plv,0,'승수'],'-',...s.mid.map((m,k)=>['m'+k,m,h.mids&&h.mids[k]!=null?String(h.mids[k]):null,k,`부분곱 ${k+1}`]),'-',['pr',s.seki,h.prod!=null?String(h.prod):null,0,'곱']];
+ const C=Math.max(...R.filter(r=>r!=='-').map(r=>Math.max(r[1].length,(r[2]||'').length)+r[3]))+1;let html='';
+ R.forEach(r=>{if(r==='-'){html+='<div class="mu-r ln"><span class="mu-lab"></span><span class="mu-line"></span><span class="mu-st"></span></div>';return}const [key,pat,val,sh,lab]=r,chars=val!=null?val:pat,bad=val!=null&&val.length!==pat.length,full=val!=null&&!val.includes('?'),st=full?(okv(val,pat)?' ok':' no'):'';
+  let cells='';const start=C-sh-chars.length;
+  for(let c=0;c<C;c++){const i=c-start;let cls='mc',t='';
+   if(i>=0&&i<chars.length){const pp=bad?null:pat[i],ch=chars[i];if(val==null){if(pp==='*')cls+=' emp';else{t=pp;cls+=' giv'}}else if(ch==='?')cls+=' emp';else{t=ch;cls+=bad?' bad':pp==='*'?' fill':pp===ch?' giv':' bad'}}
+   else if(key==='pl'&&c===0){t='×';cls+=' op'}
+   cells+=`<span class="${cls}">${t}</span>`}
+  html+=`<div class="mu-r${h.focus===key?' foc':''}${st}"><span class="mu-lab">${lab}</span><span class="mu-cells">${cells}</span><span class="mu-st">${st===' ok'?'✓':st===' no'?'✗':''}</span></div>`});
+ setHTML(el,`<div class="mu" style="--c:${C}">${html}<p class="mu-key"><span class="mc giv">5</span>처음부터 보이는 숫자 <span class="mc fill">3</span>넣어 본 숫자 <span class="mc bad">4</span>모양과 다름 <span class="mc emp"></span>아직 모름</p></div>`)}
+function drawMgrid(el,v,h){h=h||{};const B=v.board,H=B.length,W=B[0].length,set=a=>new Set((a||[]).map(c=>c[0]+','+c[1])),ly=set(h.layer),nx=set(h.nex),pt=set(h.path),cur=h.cur?h.cur[0]+','+h.cur[1]:'';
+ const AR={'-1,0':'↑','1,0':'↓','0,-1':'←','0,1':'→'};let s='';
+ for(let x=0;x<H;x++)for(let y=0;y<W;y++){const ch=B[x][y],k=x+','+y,d=h.d?h.d[x][y]:-1;let cls='mgc',t='',tag='',ar='';
+  if(ch==='#')cls+=' wall';else{if(d>=0){t=String(d);cls+=' hasd'}if(ch==='S'||ch==='G')tag=ch;if(pt.has(k)||(h.done&&ch==='S'))cls+=' pth';if(ly.has(k))cls+=' ly';if(nx.has(k))cls+=' nx';if(k===cur)cls+=' cur';
+   const a=h.arrow&&h.arrow[x]&&h.arrow[x][y];if(a)ar=AR[(a[0]-x)+','+(a[1]-y)]||''}
+  s+=`<div class="${cls}"><b>${t}</b><i>${tag}</i><em>${ar}</em></div>`}
+ setHTML(el,`<div class="mgw"><div class="mg" style="--c:${W}">${s}</div><p class="mg-key"><span class="k-cur"></span>지금 칸 <span class="k-ly"></span>지금 층 <span class="k-nx"></span>새로 적은 칸 <span class="k-pth"></span>최단 경로 · 작은 화살표 = 온 방향</p></div>`)}
+function drawDom(el,v,h){h=h||{};const {H,W,board:B}=v,Wd=el.clientWidth||400,Hd=el.clientHeight||300,s=Math.min((Wd-24)/W,(Hd-40)/H,96),ox=(Wd-s*W)/2,oy=(Hd-20-s*H)/2;
+ const cx=c=>ox+(c%W)*s+s/2,cy=c=>oy+Math.floor(c/W)*s+s/2,stk=new Set(h.stack||[]);let g='',tx='',e='',d='';
+ for(let i=0;i<H;i++)for(let j=0;j<W;j++){const id=i*W+j,x=B[i][j]==='x';
+  g+=`<rect class="dc ${x?'dx':(i+j)%2?'dw':'db'}${stk.has(id)?' stk':''}${id===h.cur?' cur':''}${id===h.tr?' tr':''}" x="${(ox+j*s+3).toFixed(1)}" y="${(oy+i*s+3).toFixed(1)}" width="${(s-6).toFixed(1)}" height="${(s-6).toFixed(1)}" rx="9"/>`;
+  tx+=x?`<text class="dxt" x="${cx(id).toFixed(1)}" y="${(cy(id)+8).toFixed(1)}" text-anchor="middle">×</text>`:`<text class="dnum${(i+j)%2?' w':''}" x="${(ox+j*s+12).toFixed(1)}" y="${(oy+i*s+24).toFixed(1)}">${id}</text>`}
+ (h.edges||[]).forEach(([a,b])=>e+=`<line class="de" x1="${cx(a).toFixed(1)}" y1="${cy(a).toFixed(1)}" x2="${cx(b).toFixed(1)}" y2="${cy(b).toFixed(1)}"/>`);
+ (h.pairs||[]).forEach(([a,b])=>{const pad=s*.22,x1=Math.min(cx(a),cx(b))-s/2+pad,y1=Math.min(cy(a),cy(b))-s/2+pad,w=Math.abs(cx(a)-cx(b))+s-2*pad,hh=Math.abs(cy(a)-cy(b))+s-2*pad;
+  d+=`<rect class="dm${a===h.cur||b===h.tr?' hot':''}" x="${x1.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="${(s*.2).toFixed(1)}"/>`});
+ setSVG(el,`<svg width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}"><g>${g}</g><g>${d}</g><g>${e}</g><g>${tx}</g><text class="dkey" x="${Wd/2}" y="${Hd-6}" text-anchor="middle">진한 칸 = 검은 칸(왼쪽 정점) · 연한 칸 = 흰 칸(오른쪽 정점) · 막대 = 도미노(짝)</text></svg>`)}
 
 /* ── 배열 칸 보기: 표의 열 이름 name[i]를 배열로 묶어 단계마다 보여 준다 ── */
 function arrInfo(sim){const arrs={},order=[],sc=[];sim.cols.forEach((c,i)=>{if(i===0)return;const m=c.match(/^(\w+)\[(\d+)\]$/);if(m){if(!arrs[m[1]]){arrs[m[1]]=[];order.push(m[1])}arrs[m[1]].push({i,idx:+m[2]})}else sc.push(i)});return{arrs,order,sc}}
@@ -116,7 +152,7 @@ function traceView(host,p,id){let rev=false,pi=0,sim=SIMS[p.sim.t](p.sim,pi),lvl
  const isInit=r=>/^(초기|시작)$/.test(String(r.c[0]));
  const hidden=(r,c)=>{if(c<sim.fixed||lvl==='none')return false;const R=sim.rows[r];if(r===0&&isInit(R))return false;if(lvl==='all')return true;if(r===0)return true;return R.c[c]!==sim.rows[r-1].c[c]};
  function build(){const pre=p.sim.presets?`<label class="ctl">입력 <select id="pre">${p.sim.presets.map((x,i)=>`<option value="${i}"${i===pi?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:'';
-  host.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">${esc(sim.intro)}</p>`,{cls:'mini'})}<div class="trace"><div class="vis"><div class="player"><button class="btn sm" id="pf" aria-label="처음">⏮</button><button class="btn sm" id="pv" aria-label="이전 단계">◀</button><button class="btn sm pri" id="pa">▶ 재생</button><button class="btn sm" id="pz" aria-label="다음 단계">▶|</button><input type="range" id="pr" min="0" max="${sim.rows.length-1}" value="${cur}" aria-label="단계"><span class="pc" id="pc"></span></div><div class="fig vfig" id="vf"></div><p class="note" id="vn"></p><div class="arrs" id="ar" aria-live="polite"></div></div>
+  host.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">${esc(sim.intro)}</p>`,{cls:'mini'})}${fold('예제 입력 · 출력',sampleHTML(p,pi),{cls:'mini',open:false})}<div class="trace"><div class="vis"><div class="player"><button class="btn sm" id="pf" aria-label="처음">⏮</button><button class="btn sm" id="pv" aria-label="이전 단계">◀</button><button class="btn sm pri" id="pa">▶ 재생</button><button class="btn sm" id="pz" aria-label="다음 단계">▶|</button><input type="range" id="pr" min="0" max="${sim.rows.length-1}" value="${cur}" aria-label="단계"><span class="pc" id="pc"></span></div><div class="fig vfig" id="vf"></div><p class="note" id="vn"></p><div class="arrs" id="ar" aria-live="polite"></div></div>
   <div class="tpane"><div class="tools">${pre}<label class="ctl">빈칸 <select id="lvl"><option value="chg">바뀐 칸만</option><option value="all">전부</option><option value="none">없음 (읽기)</option></select></label>
   <button class="btn pri" id="nx">이 줄 채점 → 다음</button><button class="btn" id="ck">전체 채점</button><button class="btn" id="sh">정답 보기</button><button class="btn" id="rs">비우기</button></div>
   <p class="score" id="sc" aria-live="polite">줄을 누르면 왼쪽 그림이 그 시점으로 바뀐다. Enter = 다음 칸.</p>
@@ -145,7 +181,7 @@ function traceView(host,p,id){let rev=false,pi=0,sim=SIMS[p.sim.t](p.sim,pi),lvl
 /* ── 격자 채우기 (BFS) ── */
 function gridView(host,p,id){let rev=false;const sim=SIMS[p.sim.t](p.sim),G=sim.grid;let tm=null;
  const given=new Set(G.given.map(([r,c])=>r+','+c));
- function build(){host.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">${esc(sim.intro)}</p>`,{cls:'mini'})}<div class="tools"><button class="btn pri" id="ck">채점</button><button class="btn" id="pl">BFS 순서 재생</button><button class="btn" id="sh">정답 보기</button><button class="btn" id="rs">비우기</button></div><p class="score" id="sc" aria-live="polite">칸에 숫자를 적고 채점. 재생하면 큐에서 칸이 방문되는 순서가 보인다.</p>
+ function build(){host.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">${esc(sim.intro)}</p>`,{cls:'mini'})}${fold('예제 입력 · 출력',sampleHTML(p,0),{cls:'mini',open:false})}<div class="tools"><button class="btn pri" id="ck">채점</button><button class="btn" id="pl">BFS 순서 재생</button><button class="btn" id="sh">정답 보기</button><button class="btn" id="rs">비우기</button></div><p class="score" id="sc" aria-live="polite">칸에 숫자를 적고 채점. 재생하면 큐에서 칸이 방문되는 순서가 보인다.</p>
   <div class="gx-wrap"><div class="scroll"><table class="gx" style="--c:${G.C}"><tbody>${G.ans.map((row,r)=>`<tr>${row.map((v,c)=>G.wall[r][c]?`<td class="wall"></td>`:given.has(r+','+c)?`<td class="giv">${v}</td>`:`<td><input class="gc" data-r="${r}" data-c="${c}" inputmode="numeric" autocomplete="off" aria-label="${r+1}행 ${c+1}열"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
   <div class="extra col">${sim.extra.map((x,i)=>`<label class="xa"><span>${esc(x.label)}</span><input class="xin" data-x="${i}" autocomplete="off"></label>`).join('')}<p class="note" id="gn"></p></div></div>`;
   $$('input',host).forEach(i=>i.addEventListener('input',()=>i.classList.remove('ok','no')));
@@ -272,7 +308,7 @@ const jump=()=>'',bindJump=()=>{};
 
 /* ── 홈 ── */
 function home(){let sel='topo',G=null;
- shell(`<section class="hero band"><div class="wrap"><p class="eyebrow">C++ 코드 13개 · 6단원 · 문제마다 5단계</p><h1>알고리즘 학습 노트</h1><p class="sub">개념 → 구조 → 코드 따라 실행 → 실행 추적 → 코드 암기 순서로 공부한다. 아래 지도의 점을 끌어 보고, 눌러서 관계와 관련 문제를 확인하자.</p><p class="herob"><a class="btn pri" href="#overview">한눈에 보기 — 알고리즘이 저절로 돌아가는 모습 →</a></p></div></section>
+ shell(`<section class="hero band"><div class="wrap"><p class="eyebrow">C++ 코드 16개 · 7단원 · 문제마다 5단계</p><h1>알고리즘 학습 노트</h1><p class="sub">개념 → 구조 → 코드 따라 실행 → 실행 추적 → 코드 암기 순서로 공부한다. 아래 지도의 점을 끌어 보고, 눌러서 관계와 관련 문제를 확인하자.</p><p class="herob"><a class="btn pri" href="#overview">한눈에 보기 — 알고리즘이 저절로 돌아가는 모습 →</a></p></div></section>
  <section class="band mapband"><div class="wrap mapgrid"><div class="fig cfig" id="cm"></div><aside class="cinfo" id="ci" aria-live="polite"></aside></div></section>
  <section class="band"><div class="wrap"><div class="hrow"><h2>단원과 문제</h2><span><button class="link" data-fa="1">모두 펼치기</button> · <button class="link" data-fa="0">모두 접기</button></span></div><div class="chgrid" id="chg">${CHAPTERS.map((c,k)=>{let D=0,T=0;
   const li=c.probs.map(id=>{const g=progOf(id);D+=g.d;T+=g.tot;return`<li><a href="#${id}"><span>${isStar(id)?'<b class="star">중요</b>':''}${esc(P[id].title)}</span><small>${esc(P[id].algo.split(' · ')[1]||P[id].algo)}</small></a><em class="${g.d>=g.tot?'full':''}">${g.d}/${g.tot}</em></li>`}).join('');
@@ -297,7 +333,7 @@ function bindSpd(root,on){$$('[data-spd]',root).forEach(b=>b.onclick=()=>{spd=+b
 
 /* ── 코드 따라 실행: 줄마다 그림·배열·값 ── */
 function stateHTML(st,pv){const f=(k,n)=>pv&&(pv[k]||[]).find(a=>a[0]===n);let h='';
- (st.A||[]).forEach(([nm,b,vals,mk])=>{const o=f('A',nm);mk=mk||{};h+=`<div class="arow"><span class="aname">${esc(nm)}[ ]</span><div class="acells">${vals.map((v,k)=>{const i=b+k;return`<div class="ac${o&&o[2][k]!==v?' chg':''}${mk.x===i?' pick':''}${mk.y===i&&mk.x!==i?' tgt':''}"><i>${i}</i><b>${esc(v)}</b></div>`}).join('')}</div></div>`});
+ (st.A||[]).forEach(([nm,b,vals,mk])=>{const o=f('A',nm);mk=mk||{};h+=`<div class="arow"><span class="aname">${esc(nm)}[ ]</span><div class="acells">${vals.map((v,k)=>{const i=Array.isArray(b)?b[k]:b+k;return`<div class="ac${o&&o[2][k]!==v?' chg':''}${mk.x===i?' pick':''}${mk.y===i&&mk.x!==i?' tgt':''}"><i>${i}</i><b>${esc(v)}</b></div>`}).join('')}</div></div>`});
  (st.Q||[]).forEach(([nm,it])=>{const o=f('Q',nm),ch=o&&o[1].join('|')!==it.join('|');h+=`<div class="arow"><span class="aname">${esc(nm)}</span><div class="aq${ch?' chg':''}">${it.length?it.map(x=>`<span>${esc(x)}</span>`).join(''):'<em>비어 있음</em>'}</div></div>`});
  (st.V||[]).forEach(([nm,v])=>{const o=f('V',nm);h+=`<div class="arow"><span class="aname">${esc(nm)}</span><span class="aval${o&&o[1]!==v?' chg':''}">${esc(v)}</span></div>`});
  return h}
@@ -306,7 +342,7 @@ function walkView(host,p,id){const L=linesOf(p);let pi=0,R=WALK(p,pi),i=0,play=n
  const stopP=()=>{if(play){clearInterval(play);play=null;const b=$('#pa',host);if(b)b.textContent='▶ 재생'}};
  const startP=()=>{if(play)clearInterval(play);play=setInterval(()=>{if(i>=R.steps.length-1)return stopP();go(i+1)},1700/spd);timers.push(play);$('#pa',host).textContent='■ 멈춤'};
  function build(){const N=R.steps.length;const pre=p.sim.presets?`<label class="ctl">입력 <select id="pre">${p.sim.presets.map((x,k)=>`<option value="${k}"${k===pi?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:'';
-  host.innerHTML=`${fold('이 탭에서 할 일',`<p class="lead">예제 입력으로 코드를 <b>한 줄씩</b> 실제로 실행한다. 왼쪽 그림과 배열이 바뀌는 순간마다, 오른쪽(작은 화면에선 아래)에서 <b>어느 줄이 어떤 값으로</b> 실행됐는지 짚어 준다. 조건문은 <b class="tf t">참</b> / <b class="tf f">거짓</b>으로 표시. ← → 키로도 넘길 수 있다.</p>`,{cls:'mini'})}
+  host.innerHTML=`${fold('이 탭 보는 법',`<ol class="howto"><li><b>▶ 재생</b>을 누르거나 <b>▶|</b>(또는 → 키)로 한 단계씩 넘겨 보세요. 한 단계 = 코드 몇 줄이에요.</li><li>왼쪽 그림에서 <b>무엇이 바뀌었는지</b> 먼저 보고, 아래 한 줄 설명을 읽어요.</li><li>오른쪽 <b>"지금 실행한 코드"</b> 상자에서 그 줄에 <b>실제로 어떤 값</b>이 들어갔는지 확인해요. <b class="tf t">참</b> = if 조건이 맞음, <b class="tf f">거짓</b> = 안 맞음.</li><li>"변수 · 배열"에서 <b>노랗게 깜빡이는 칸</b>이 방금 바뀐 값이에요.</li></ol>`,{cls:'mini'})}${fold('예제 입력 · 출력 <small>지금 이 예제로 실행 중</small>',sampleHTML(p,pi),{cls:'mini'})}
   <div class="run walk"><div class="rleft"><div class="player"><button class="btn sm" id="pf" aria-label="처음">⏮</button><button class="btn sm" id="pv" aria-label="이전 단계">◀</button><button class="btn sm pri" id="pa">▶ 재생</button><button class="btn sm" id="pz" aria-label="다음 단계">▶|</button><input type="range" id="pr" min="0" max="${N-1}" value="0" aria-label="단계"><span class="pc" id="pc"></span></div>
   <div class="tools wtools">${pre}${spdHTML()}</div><p class="phase" id="ph"></p><div class="fig vfig" id="vf"></div><p class="stepnote" id="nt" aria-live="polite"></p></div>
   <div class="rright"><div class="saybox" id="say"></div><div class="arrs" id="ar"></div>${fold('코드 (지금 실행한 줄 강조)',`<div class="scroll sc" id="sc">${codeHTML(L,null)}</div>`,{cls:'codef'})}</div></div>`;
@@ -337,7 +373,10 @@ const OV=[['uf','Union-Find','거의 O(1)','parent[]',['루트가 같으면 같�
  ['tm','벨만-포드','O(VE)','간선 목록',['모든 간선 완화를 n번 반복','n번째에도 바뀌면 음수 사이클 (−1)']],
  ['nqueen','N-Queen','백트래킹','queen_col[row]',['같은 열 · 대각선이면 다음 열로 (가지치기)','n = 4 → 2가지 · n = 8 → 92가지']],
  ['nm1','N과 M','백트래킹','visited · vec',['고르고 → 들어가고 → 되돌리기','cnt == m이면 출력']],
- ['trav','트리 순회','O(N)','leftChild · rightChild',['전위: 나 → 왼 → 오 · 중위: 왼 → 나 → 오','후위: 왼 → 오 → 나']]];
+ ['trav','트리 순회','O(N)','leftChild · rightChild',['전위: 나 → 왼 → 오 · 중위: 왼 → 나 → 오','후위: 왼 → 오 → 나']],
+ ['mushi','벌레 먹은 곱셈','백트래킹','is_valid · 부분곱',['빈칸(*)을 오른쪽 자리부터 채워 보기','부분곱이 모양과 다르면 그 뒤는 안 봄']],
+ ['maze','미로 찾기','O(HW)','nodes 층 · dist · arrow',['물결처럼 0, 1, 2 … 숫자 적기 (BFS)','G에서 화살표를 거꾸로 → 최단 경로']],
+ ['domino','도미노 깔기','O(VE)','이분 매칭 · l2r / r2l',['체스판 색칠: 도미노 = 검은 칸 + 흰 칸','자리가 차 있으면 주인에게 비켜 달라고 (dfs)']]];
 function overview(){const S=OV.map(o=>WALK(P[o[0]],0)),idx=OV.map(()=>0),hold=OV.map(()=>0),seen=new Set();let play=null,paused=false;
  shell(`<section class="hero band"><div class="wrap"><p class="eyebrow">알고리즘 ${OV.length}개 · 자동 재생</p><h1>한눈에 보기</h1><p class="sub">알고리즘마다 예제가 저절로 돌아간다. '자세히 · 한 단계씩'을 누르면 코드 한 줄씩 짚어 가며 볼 수 있다.</p></div></section>
  <section class="band"><div class="wrap"><div class="ovbar">${spdHTML()}<button type="button" class="btn sm" id="ovp">■ 모두 멈춤</button></div>
@@ -360,17 +399,24 @@ function prob(id,tab){const p=P[id],ch=chOf(id),k=SEQ.indexOf(id);
  <section class="pbody" id="pb"></section>
  <footer class="pnav">${tab>1?`<a class="btn" href="#${id}-${tab-1}">← ${TABS[tab-2]}</a>`:k>0?`<a class="btn" href="#${SEQ[k-1]}">← ${esc(titleOf(SEQ[k-1]))}</a>`:'<span></span>'}${tab<TABS.length?`<a class="btn pri" href="#${id}-${tab+1}">다음 단계: ${TABS[tab]} →</a>`:k<SEQ.length-1?`<a class="btn pri" href="#${SEQ[k+1]}">다음 문제: ${esc(titleOf(SEQ[k+1]))} →</a>`:'<a class="btn pri" href="#home">개념 지도로 →</a>'}</footer>`,p.title);
  bindJump(id);const pb=$('#pb');
- if(tab===1)concept(pb,p,id);else if(tab===2)structure(pb,p);else if(tab===3)walkView(pb,p,id);else if(tab===4){if(p.sim.t==='maze'||p.sim.t==='label')gridView(pb,p,id);else traceView(pb,p,id)}else memView(pb,p,id)}
+ if(tab===1)concept(pb,p,id);else if(tab===2)structure(pb,p);else if(tab===3)walkView(pb,p,id);else if(tab===4){if(p.sim.t==='maze'||p.sim.t==='label'||p.sim.t==='bmaze')gridView(pb,p,id);else traceView(pb,p,id)}else memView(pb,p,id)}
 
 /* ── 상황 이해 카드 ── */
+function sampleHTML(p,pi){const S=typeof SAMPLE==='function'?SAMPLE(p,pi||0):null;if(!S)return'';
+ const blk=(G,t)=>`<div class="sio-b"><p class="eyebrow">${t}</p><div class="sio-t">${G.map(([ls,m])=>`<div class="sio-g"><pre>${esc(ls.join('\n'))}</pre><span>${esc(m)}</span></div>`).join('')}</div></div>`;
+ return`<div class="sio">${blk(S.inp,'예제 입력 — 줄마다 무슨 뜻인지')}${blk(S.out,'예제 출력')}</div>`}
+function funcsHTML(id){const g=GUIDE[id];if(!g||!g.funcs)return'';
+ const calls=g.calls?`<div class="calls"><p class="eyebrow">누가 누구를 부르나 (호출 순서)</p>${g.calls.map(([a,b])=>`<div><code>${esc(a)}</code><span>${esc(b)}</span></div>`).join('')}</div>`:'';
+ const cards=g.funcs.map((f,i)=>fold(`<b class="num">${i+1}</b><code class="fn-n">${esc(f.n)}</code>`,`<p class="fn-r">${esc(f.r)}</p>${f.in||f.out?`<dl class="fn-io">${f.in?`<div><dt>받는 것</dt><dd>${esc(f.in)}</dd></div>`:''}${f.out?`<div><dt>돌려주는 것</dt><dd>${esc(f.out)}</dd></div>`:''}</dl>`:''}<p class="eyebrow">하는 일 (순서대로)</p><ol class="fn-how">${f.how.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${f.ex?`<p class="fn-ex"><b>예</b>${esc(f.ex)}</p>`:''}`,{cls:'fnf',open:i<2})).join('');
+ return`<section class="funcs">${fold(`함수별 자세한 설명 <small>${g.funcs.length}개</small>`,`${calls}<div class="fn-list">${cards}</div>`,{cls:'big'})}</section>`}
 function storyHTML(id){const g=GUIDE[id];if(!g)return'';
  return`<section class="story"><div class="st-main"><p class="eyebrow">무슨 상황인가</p><p class="st-text">${esc(g.story)}</p>
  <dl class="io">${g.io.map(r=>`<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl>
- <div class="idea"><span>핵심 아이디어</span><p>${esc(g.idea)}</p></div></div>
+ <div class="idea"><span>핵심 아이디어</span><p>${esc(g.idea)}</p></div>${g.easy?`<div class="easy"><span>쉽게 말하면</span><p>${esc(g.easy)}</p></div>`:''}</div>
  <div class="st-side"><p class="eyebrow">예제를 다 돌린 뒤 모습</p><div class="fig sfig" id="spic"></div>
- ${fold('예제를 말로 풀면',`<ol class="exsteps">${g.ex.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`,{sub:g.ex.length+'단계',cls:'mini'})}</div></section>`}
+ ${fold('예제를 말로 풀면',`<ol class="exsteps">${g.ex.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`,{sub:g.ex.length+'단계',cls:'mini',open:true})}</div></section><section class="sample">${fold('예제 입력 · 출력 <small>이 페이지의 그림 · 설명 · 실행은 모두 이 예제로 돌아간다</small>',sampleHTML(P[id],0),{cls:'big'})}</section>${funcsHTML(id)}`}
 function storyPic(id){const el=$('#spic');if(!el)return;const p=P[id];if(p.sim.t==='maze'||p.sim.t==='label'){el.remove();return}
- const sim=SIMS[p.sim.t](p.sim,0);fig(el,()=>drawVis(el,sim,sim.rows[sim.rows.length-1]))}
+ const sim=SIMS[p.sim.t](p.sim,0);const row=(p.sim.t==='mushi'&&sim.rows.find(r=>r.c[3]!=='-'))||sim.rows[sim.rows.length-1];fig(el,()=>drawVis(el,sim,row))}
 
 function concept(pb,p,id){const L=linesOf(p),CH=chunksOf(p);
  pb.innerHTML=`${storyHTML(id)}<div class="cgrid"><div class="ctext"><p class="eyebrow">풀이 요약</p><p class="big">${esc(p.sum)}</p>

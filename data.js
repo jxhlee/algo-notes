@@ -9,7 +9,8 @@ const CHAPTERS=[
  {id:'mst',name:'MST · Prim · Kruskal',probs:['prim','kruskal'],extra:'mst'},
  {id:'dag',name:'DAG · 위상 정렬',probs:['work','line','book'],extra:'topo',star:'work'},
  {id:'dij',name:'다익스트라 · 벨만-포드',probs:['minc1','tm','worm']},
- {id:'bt',name:'백트래킹',probs:['nm1','nqueen']}
+ {id:'bt',name:'백트래킹',probs:['nm1','nqueen']},
+ {id:'lgy',name:'이가연 선생님',probs:['mushi','maze','domino']}
 ];
 
 const GRAPHS={
@@ -823,6 +824,539 @@ chunks:[['#include','Edge 구조체',''],['int main','케이스 입력',''],['ve
 sim:{t:'bf',worm:true,presets:[{name:'케이스 1',n:3,road:[[1,2,2],[1,3,4],[2,3,1]],worm:[[3,1,3]]},{name:'케이스 2',n:3,road:[[1,2,3],[2,3,1]],worm:[[3,1,8]]}],pos:{1:[.1,.5],2:[.55,.14],3:[.9,.8]}}};
 
 /* ───────────── 개념 지도 ───────────── */
+/* ───────────── 이가연 선생님 ───────────── */
+P.mushi={ch:'lgy',title:'벌레 먹은 곱셈 (충식산)',algo:'백트래킹 · 빈칸(*)에 숫자를 넣어 보며 가지치기',
+sum:`곱셈식의 일부 숫자가 *로 가려져 있다. 가려진 칸에 숫자를 하나씩 넣어 보며 식이 성립하는 경우를 모두 찾는다. 피승수의 빈칸을 오른쪽 자리부터 다 채운 뒤, 승수의 빈칸을 오른쪽 자리부터 채운다. 승수의 한 자리를 넣을 때마다 "피승수 × 그 자리 숫자"가 부분곱 모양과 맞는지 바로 검사해서, 안 맞으면 그 뒤는 보지 않는다(가지치기).`,
+keys:['함수 3개가 "검사 도구": is_valid(수 전체가 모양과 맞나), is_valid_sub(한 자리가 맞나), decode(숫자 목록 → 수)','재귀 2개가 "채우기": rec_plicand(피승수) → 다 차면 rec_plier(승수) → 다 차면 곱 검사','vec[0]이 일의 자리. 오른쪽 자리부터 채운다 (decode가 1, 10, 100…을 곱함)','부분곱 middle_[k] = 피승수 × (승수의 오른쪽에서 k번째 숫자)','가지치기: 승수 한 자리를 넣자마자 부분곱을 검사 → 안 맞으면 그 아래 자리는 아예 안 본다'],
+trap:['피승수 맨 앞자리에는 0이 올 수 없다 (vec.size() == 자릿수 − 1 && add == 0이면 continue)','승수는 1~9만 넣는다 (0이면 부분곱이 0이 돼서 모양이 안 맞음)','is_valid는 길이부터 비교한다. 52와 "5*"는 길이 2로 같아야 통과','is_valid_sub의 k는 "오른쪽에서 k번째". str[str.size() − 1 − k]','이미 숫자가 적힌 칸은 그 숫자만 통과한다 (is_valid_sub이 걸러 줌)'],
+cx:'최악 O(10^(빈칸 수)) · 부분곱 검사로 크게 줄어듦',
+code:`#include <iostream>
+#include <vector>
+#include <string>
+#include <utility>
+using namespace std;
+
+//정수 val가 문자열 str에 정합한가? 
+bool is_valid(int64_t val, const string& str) {
+    //정수 val을 문자열로 변환 
+    string sval = to_string(val);
+
+    //둘의 길이가 일치해야 함 
+    if (sval.size() != str.size()) return false;
+
+    //한 문자씩 정합성을 확인함 
+    for (int i = 0; i < sval.size(); ++i) {
+        //□의 값은 신경쓰지 않음 
+        if (str[i] == '*') continue;
+
+        //일치하지 않는 부분이 있으면 
+        if (sval[i] != str[i]) return false;
+    }
+    return true;
+}
+
+//수v를 문자열str의 오른쪽에서 k번째에 적용했을 때 정합한가?  
+bool is_valid_sub(int v, int k, const string& str) {
+    //오른쪽에서 k번째 문자를 얻는다 
+    char c = str[str.size() - 1 - k];
+    //공백일 경우 문제 없음 
+    if (c == '*') return true;
+    
+    int real_val = c - '0';
+    //값이 일치하는지 여부를 판단함 
+    return (v == real_val);
+}
+
+//□에 넣은 수에서 정수 전체를 복원함 
+int64_t decode(const vector<int>& vec) {
+    int64_t res = 0;  //답 
+    int64_t order = 1;  // 1, 10, 100, ...
+    for (int v : vec) {
+        res += order * v;
+        order *= 10;
+    }
+    return res;
+}
+
+//충식산 프로그램 클래스 
+class Mushikuizan {
+ private:
+    //피승수, 승수, 곱 
+    string multiplicand_, multiplier_, product_;
+    //부분곱 
+    vector<string> middle_;
+    // 답을 나타내는 배열(피승수와 승수 쌍을 저장) 
+    vector<pair<int64_t, int64_t>> res_;
+
+ public:
+    //생성자 
+    Mushikuizan(const string& multiplicand,
+                const string& multiplier,
+                const string& product,
+                const vector<string>& middle) :
+        multiplicand_(multiplicand), multiplier_(multiplier),
+        product_(product), middle_(middle) {
+    }
+
+    //승수의 □에 수를 넣어 나가는 재귀함수 
+    //plicand: 피승수에 넣은 수, vec: 승수의 □에 수를 넣은 결과 
+    void rec_plier(int64_t plicand, vector<int>& vec) {
+        // 종료조건: 승수의 모든 □에 수가 들어갔을 때 
+        if (vec.size() == multiplier_.size()) {
+            // 승수를 구한다 
+            int64_t plier = decode(vec);
+            // 곱의 적합성을 확인함 
+            if (!is_valid(plicand * plier, product_)) return;
+            //답을 저장함 
+            res_.emplace_back(plicand, plier);
+            return;
+        }
+
+        //새 □에 수를 넣는다(승수에 0은 들어가지 않는 것으로 한다) 
+        for (int add = 1; add <= 9; ++add) {
+            //이미 수가 들어 있어 모순될 경우 건너뛴다 
+            if (!is_valid_sub(add, vec.size(), multiplier_))
+                continue;
+            // □에 수 add를 넣어 정합성을 확인한다 
+            if (!is_valid(plicand * add, middle_[vec.size()]))
+                continue;
+            // vec에 수 add를 추가해 재귀 호출을 함 
+            vec.push_back(add);
+            rec_plier(plicand, vec);
+            vec.pop_back();
+        }
+    }
+
+    //피승수의 □에 수를 넣어 나가는 재귀함수 
+    // vec: 피승수의 □에 수를 넣은 결과 
+    void rec_plicand(vector<int>& vec) {
+        //종료 조건? 피승수의 모든 □에 수가 들어갔을 때 
+        if (vec.size() == multiplicand_.size()) {
+            //승수의 □에 수를 넣어나간다 
+            vector<int> vec2;
+            rec_plier(decode(vec), vec2);
+            return;
+        }
+
+        //새 ㅁ에 수를 넣는다 
+        for (int add = 0; add <= 9; ++add) {
+            //맨 왼쪽에는 0이 들어갈 수 없다 
+            if (vec.size() == multiplicand_.size() - 1 && add == 0) continue;
+            //이미 수가 들어 있어 모순될 경우 건너뛴다 
+            if (!is_valid_sub(add, vec.size(), multiplicand_))
+                continue;
+            // vec에 값 add를 넣어 재귀 호출을 한다 
+            vec.push_back(add);
+            rec_plicand(vec);
+            vec.pop_back();
+        }
+    }
+
+    //충신산을 푼다(피승수와 승수 쌍을 저장한 배열을 반환함) 
+    vector<pair<int64_t, int64_t>> solve() {
+        // 답을 나타내는 배열을 비운다 
+        res_.clear();
+        //피승수의 □에서부터 수를 넣어 나간다 
+        vector<int> vec;  //빈 배열 
+        rec_plicand(vec);
+        return res_;
+    }
+};
+
+int main() {
+    //입력 
+    cout << "Mushikuizan Input: " << endl;
+    int A, B;  //피승수, 승수 자릿수 
+    cin >> A >> B;
+    string hijou, jou, seki;  //피승수, 승수, 곱 
+    vector<string> middle(B);  // 중간부분 
+    cin >> hijou >> jou;
+    for (int i = 0; i < B; ++i) cin >> middle[i];
+    cin >> seki;
+
+    // 재귀적으로 푼다 
+    Mushikuizan mu(hijou, jou, seki, middle);
+    const vector<pair<int64_t, int64_t>>& res = mu.solve();
+
+    //해를 출력한다 
+    cout << "The num of solutions: " << res.size() << endl;
+    for (int i = 0; i < res.size(); ++i) {
+        cout << i << " th solution: "
+             << res[i].first << " * " << res[i].second
+             << " = " << res[i].first * res[i].second << endl;
+    }
+}`,
+nodes:[N('in','입력 A B · 모양 문자열',0,'cin >> A >> B§cin >> hijou >> jou§cin >> middle[i]§cin >> seki','자릿수와, *가 섞인 피승수 · 승수 · 부분곱들 · 곱'),
+ N('pat','모양 문자열들',1,'string multiplicand_, multiplier_, product_§vector<string> middle_;','multiplicand_ 피승수, multiplier_ 승수, middle_ 부분곱들, product_ 곱'),
+ N('vec','vec (넣은 숫자들)',1,'vector<int>& vec§vec.push_back(add)§vec.pop_back()','지금까지 빈칸에 넣은 숫자. vec[0] = 일의 자리'),
+ N('res','res_ 답 목록',1,'vector<pair<int64_t, int64_t>> res_;§res_.emplace_back§res_.clear()','찾은 (피승수, 승수) 쌍'),
+ N('valid','is_valid(val, str)',2,"bool is_valid(int64_t val§string sval = to_string(val)§if (sval.size() != str.size())§if (str[i] == '*') continue§if (sval[i] != str[i])",'수 val을 글자로 바꿔 모양 str과 한 글자씩 비교'),
+ N('sub','is_valid_sub(v, k, str)',2,"bool is_valid_sub§char c = str[str.size() - 1 - k]§if (c == '*') return true§return (v == real_val)",'숫자 v를 오른쪽에서 k번째 칸에 넣어도 되나'),
+ N('dec','decode(vec)',2,'int64_t decode§res += order * v§order *= 10','{3, 1} → 13 처럼 숫자 목록을 수로'),
+ N('solve','solve()',2,'vector<pair<int64_t, int64_t>> solve()§res_.clear()§return res_;','답 목록을 비우고 rec_plicand로 출발'),
+ N('rpc','rec_plicand(vec)',2,'void rec_plicand§if (vec.size() == multiplicand_.size())§for (int add = 0; add <= 9; ++add)§multiplicand_.size() - 1 && add == 0§is_valid_sub(add, vec.size(), multiplicand_)§rec_plicand(vec);','피승수 빈칸 채우기 (재귀)'),
+ N('rpl','rec_plier(plicand, vec)',2,'void rec_plier§for (int add = 1; add <= 9; ++add)§is_valid_sub(add, vec.size(), multiplier_)§is_valid(plicand * add, middle_[vec.size()])§rec_plier(plicand, vec);','승수 빈칸 채우기 (재귀) + 부분곱 가지치기'),
+ N('chk','곱 검사',2,'if (vec.size() == multiplier_.size())§int64_t plier = decode(vec)§is_valid(plicand * plier, product_)','승수까지 다 차면 곱이 모양과 맞는지'),
+ N('out','해 출력',3,'cout << "The num of solutions: "§th solution','답 개수와 식')],
+edges:[['in','pat','생성자'],['solve','rpc','빈 vec'],['vec','rpc','push/pop'],['pat','rpc','피승수 모양'],['rpc','sub','자리 검사'],['rpc','dec','다 차면'],['rpc','rpl','피승수 완성'],['vec','rpl','push/pop'],['rpl','sub','자리 검사'],['rpl','valid','부분곱 검사'],['rpl','chk','승수 완성'],['chk','dec','승수 수로'],['chk','valid','곱 검사'],['chk','res','emplace_back'],['res','out','출력']],
+flow:[['in,pat','cin >> A >> B§cin >> hijou >> jou§cin >> middle[i]§cin >> seki§Mushikuizan mu(','입력을 받아 Mushikuizan 객체에 넣는다.'],
+ ['solve,res,vec','res_.clear()§vector<int> vec;§rec_plicand(vec);','답 목록을 비우고, 빈 vec으로 피승수 채우기를 시작한다.'],
+ ['rpc,sub,vec','for (int add = 0; add <= 9; ++add)§multiplicand_.size() - 1 && add == 0§is_valid_sub(add, vec.size(), multiplicand_)§vec.push_back(add);§rec_plicand(vec);','피승수 칸을 오른쪽부터 0~9로 채운다. 적힌 숫자와 다르면 건너뛰고, 맨 앞자리는 0 금지.'],
+ ['rpc,dec,rpl','if (vec.size() == multiplicand_.size())§rec_plier(decode(vec), vec2)','피승수가 다 차면 수로 바꿔서 승수 채우기로 넘어간다.'],
+ ['rpl,sub,valid','for (int add = 1; add <= 9; ++add)§is_valid_sub(add, vec.size(), multiplier_)§is_valid(plicand * add, middle_[vec.size()])§rec_plier(plicand, vec);','승수 칸을 오른쪽부터 1~9로. 자리 숫자가 맞고, 피승수 × 그 숫자가 부분곱 모양과 맞을 때만 다음 자리로.'],
+ ['chk,dec,valid,res','if (vec.size() == multiplier_.size())§int64_t plier = decode(vec)§is_valid(plicand * plier, product_)§res_.emplace_back','승수까지 다 차면 곱이 모양과 맞는지 보고, 맞으면 답에 저장.'],
+ ['out','cout << "The num of solutions: "§th solution','답 개수와 식을 출력.']],
+chunks:[['#include','헤더',''],['//정수 val가','is_valid: 수가 모양과 맞나','길이 비교 → 한 글자씩 비교 (*는 통과)'],['//수v를','is_valid_sub: 한 칸이 맞나','오른쪽에서 k번째 칸만 본다'],['//□에 넣은 수에서','decode: 숫자 목록 → 수','vec[0]이 일의 자리'],['//충식산 프로그램 클래스','클래스: 멤버 변수와 생성자',''],['//승수의 □에','rec_plier: 승수 채우기','다 차면 곱 검사, 아니면 1~9 시도'],['//피승수의 □에','rec_plicand: 피승수 채우기','다 차면 rec_plier, 아니면 0~9 시도'],['//충신산을 푼다','solve: 출발',''],['int main','main: 입력과 출력','']],
+sim:{t:'mushi',A:2,B:2,hi:'1*',jo:'*4',mid:['5*','**'],seki:'3**'}};
+
+P.maze={ch:'lgy',title:'미로 찾기 (최단 경로)',algo:'BFS · 층별로 넓혀 가며 거리 숫자 적기 · 화살표로 경로 복원',
+sum:`S에서 G까지 가장 짧은 길을 찾는다. S에 0을 적고, 0이 적힌 칸에서 한 걸음에 갈 수 있는 칸에 1, 1이 적힌 칸에서 갈 수 있는 칸에 2 … 이렇게 물결이 퍼지듯 숫자를 적는다(BFS). 숫자를 적을 때 "어느 칸에서 왔는지" 화살표도 남겨 두고, 마지막에 G에서 화살표를 거꾸로 따라가면 최단 경로가 나온다.`,
+keys:['nodes[k] = 숫자 k가 적힌 칸들 = k층. 큐 대신 "층 목록"으로 BFS를 한다','dist[x][y] = 그 칸까지의 최단 거리. −1(NOTIN)이면 아직 안 감','arrow[x][y] = 그 칸에 처음 도착했을 때 출발한 칸 (거꾸로 가는 화살표)','건너뛰는 칸 3종류: 보드 밖, 벽(#), 이미 숫자가 적힌 칸','경로 복원은 G → S 방향. 화살표가 없는 칸(S)에서 멈춘다'],
+trap:['좌표는 (행, 열) = (x, y). x가 세로(아래로 증가)다','DIR 순서는 아래 → 오른쪽 → 위 → 왼쪽. 순서가 바뀌면 길이는 같아도 그려지는 경로가 달라질 수 있다','이미 숫자가 적힌 칸을 다시 적지 않기 때문에 처음 적힌 숫자가 곧 최단 거리','while은 "가장 최근 층이 비면" 끝난다 → 마지막에 빈 층이 하나 들어가 있다','경로 표시 루프는 S에는 o를 찍지 않는다 (S의 화살표가 없어서 그 전에 멈춤)'],
+cx:'O(H × W)',
+code:`#include <iostream>
+#include <vector>
+#include <string>
+#include <utility>
+using namespace std;
+
+// 「좌표」 타입을 정수값 쌍으로 정의
+using Cor = pair<int, int>;
+
+// 상하좌우 이동 정의 (0: 아래, 1: 오른쪽, 2: 위, 3: 왼쪽)
+const vector<Cor> DIR = {Cor(1, 0), Cor(0, 1), Cor(-1, 0), Cor(0, -1)};
+
+// 아직 방문하지 않았음을 나타내는 값
+const int NOTIN = -1;
+
+// 미로 솔버
+// board: 미로의 보드. 칸 (x, y)의 정보는 board[x][y]에서 얻음
+// start: 시작 칸 좌표, goal: 도착 칸 좌표
+void solve(const vector<string>& board,
+           const Cor& start, const Cor& goal) {
+    // 보드의 세로, 가로 크기
+    int H = board.size(), W = board[0].size();
+
+    // nodes[k] := k 라는 숫자가 적힌 칸들의 집합
+    vector<vector<Cor>> nodes;
+
+    // dist[x][y] := 칸 (x, y)에 적히는 숫자
+    vector<vector<int>> dist(H, vector<int>(W, NOTIN));
+
+    // arrow[x][y] := 칸 (x, y)에서 시작하는 화살표의 끝 좌표
+    vector<vector<Cor>> arrow(H, vector<Cor>(W, Cor(NOTIN, NOTIN)));
+
+    // 시작 칸 정보를 이용하여 탐색 정보 초기화
+    nodes.push_back(vector<Cor>(1, start));
+    dist[start.first][start.second] = 0;
+
+    // BFS 실행 (가장 최근의 nodes가 비게 될 때까지 반복)
+    while (!nodes.back().empty()) {
+        // 최신 숫자가 적힌 칸들의 집합
+        const vector<Cor>& cur = nodes.back();
+
+        // 최신 칸들에서 한 번에 이동 가능한 칸을 구함
+        vector<Cor> nex;
+        for (const Cor& cell : cur) {
+            // cell의 좌표
+            int x = cell.first, y = cell.second;
+
+            // 상하좌우 칸을 차례대로 확인
+            for (int direction = 0; direction < 4; ++direction) {
+                int nex_x = x + DIR[direction].first;
+                int nex_y = y + DIR[direction].second;
+
+                // 새 칸이 보드 밖이면 스킵
+                if (nex_x < 0 || nex_x >= H) continue;
+                if (nex_y < 0 || nex_y >= W) continue;
+
+                // 벽이면 스킵
+                if (board[nex_x][nex_y] == '#') continue;
+
+                // 이미 숫자가 적혀 있으면 스킵
+                if (dist[nex_x][nex_y] != NOTIN) continue;
+
+                // 새 칸에 숫자 기록 (cell보다 1 더 길다)
+                dist[nex_x][nex_y] = dist[x][y] + 1;
+                arrow[nex_x][nex_y] = Cor(x, y);
+                nex.push_back(Cor(nex_x, nex_y));
+            }
+        }
+
+        // 새로 숫자가 적힌 칸들을 nodes에 추가
+        nodes.push_back(nex);
+    }
+
+    // 도달할 수 없는 경우 예외 처리
+    if (dist[goal.first][goal.second] == NOTIN) {
+        cout << "No Path" << endl;
+        return;
+    }
+
+    // 화살표를 따라 경로 복원 시작
+    vector<string> res = board;  // 답을 출력할 보드
+    int cur_x = goal.first, cur_y = goal.second;
+
+    // 시작 칸은 화살표가 없음에 주의
+    while (arrow[cur_x][cur_y] != Cor(NOTIN, NOTIN)) {
+        // 최단 경로를 'o'로 표시
+        res[cur_x][cur_y] = 'o';
+
+        // 화살표 거슬러 올라가기
+        int nex_x = arrow[cur_x][cur_y].first;
+        int nex_y = arrow[cur_x][cur_y].second;
+        cur_x = nex_x, cur_y = nex_y;
+    }
+
+    // 최단 경로 출력
+    cout << "----- solution -----" << endl;
+    for (const string& str : res) cout << str << endl;
+    cout << "length = " << dist[goal.first][goal.second] << endl;
+}
+
+int main() {
+    // 입력
+    cout << "Maze Input: " << endl;
+    int H, W;  // 세로 길이, 가로 길이
+    cin >> H >> W;
+    vector<string> board(H);  // 보드
+    for (int x = 0; x < H; ++x) cin >> board[x];
+
+    // 시작 칸과 도착 칸 찾기
+    Cor start, goal;
+    for (int x = 0; x < H; ++x) {
+        for (int y = 0; y < W; ++y) {
+            if (board[x][y] == 'S')
+                start = Cor(x, y);
+            else if (board[x][y] == 'G')
+                goal = Cor(x, y);
+        }
+    }
+
+    // 미로 해결
+    solve(board, start, goal);
+}`,
+nodes:[N('in','H, W · board',0,'cin >> H >> W§cin >> board[x]','세로 H, 가로 W, 보드 문자열 H줄'),
+ N('se','start, goal',0,"if (board[x][y] == 'S')§start = Cor(x, y)§else if (board[x][y] == 'G')§goal = Cor(x, y)",'S와 G의 좌표'),
+ N('dir','DIR 4방향',1,'const vector<Cor> DIR§DIR[direction].first§DIR[direction].second','(1,0) 아래, (0,1) 오른쪽, (−1,0) 위, (0,−1) 왼쪽'),
+ N('nodes','nodes[k] 층 목록',1,'vector<vector<Cor>> nodes§nodes.push_back(vector<Cor>(1, start))§while (!nodes.back().empty())§const vector<Cor>& cur = nodes.back()§nodes.push_back(nex)','k층 = 숫자 k가 적힌 칸들'),
+ N('dist','dist[x][y]',1,'vector<vector<int>> dist(H§dist[start.first][start.second] = 0§if (dist[nex_x][nex_y] != NOTIN)§dist[nex_x][nex_y] = dist[x][y] + 1','칸에 적힌 숫자 = S부터 걸음 수'),
+ N('arrow','arrow[x][y]',1,'vector<vector<Cor>> arrow(H§arrow[nex_x][nex_y] = Cor(x, y)§while (arrow[cur_x][cur_y] != Cor(NOTIN, NOTIN))§int nex_x = arrow[cur_x][cur_y].first','이 칸에 오기 직전 칸'),
+ N('nex','nex 다음 층',1,'vector<Cor> nex;§nex.push_back(Cor(nex_x, nex_y))','이번에 새로 숫자가 적힌 칸들'),
+ N('look','이웃 칸 보기',2,'for (const Cor& cell : cur)§for (int direction = 0; direction < 4; ++direction)§int nex_x = x + DIR§int nex_y = y + DIR','지금 층의 칸마다 4방향'),
+ N('skip','건너뛰기 3가지',2,"if (nex_x < 0 || nex_x >= H) continue§if (nex_y < 0 || nex_y >= W) continue§if (board[nex_x][nex_y] == '#') continue§if (dist[nex_x][nex_y] != NOTIN) continue",'밖 · 벽 · 이미 적힌 칸'),
+ N('rec','숫자 · 화살표 기록',2,'dist[nex_x][nex_y] = dist[x][y] + 1§arrow[nex_x][nex_y] = Cor(x, y)§nex.push_back(Cor(nex_x, nex_y))','지금 칸 + 1, 화살표, 다음 층에 추가'),
+ N('back','경로 되짚기',2,"int cur_x = goal.first§res[cur_x][cur_y] = 'o'§cur_x = nex_x, cur_y = nex_y",'G에서 화살표를 거꾸로'),
+ N('out','출력',3,'cout << "No Path"§cout << "----- solution -----"§cout << str << endl§cout << "length = "','경로가 그려진 보드와 길이')],
+edges:[['in','se','S, G 찾기'],['se','nodes','0층 = {S}'],['se','dist','dist[S] = 0'],['nodes','look','최근 층'],['dir','look','4방향'],['look','skip','검사'],['dist','skip','이미 적힘?'],['skip','rec','통과하면'],['rec','dist','+1'],['rec','arrow','온 칸'],['rec','nex','추가'],['nex','nodes','다음 층'],['arrow','back','거꾸로'],['back','out','o 표시'],['dist','out','length']],
+flow:[['in,se','cin >> H >> W§cin >> board[x]§start = Cor(x, y)§goal = Cor(x, y)','보드를 읽고 S와 G의 좌표를 찾는다.'],
+ ['nodes,dist,arrow','vector<vector<int>> dist(H§vector<vector<Cor>> arrow(H§nodes.push_back(vector<Cor>(1, start))§dist[start.first][start.second] = 0','dist와 arrow를 "아직 없음(−1)"으로 채우고, 0층 = {S}, S에 0을 적는다.'],
+ ['nodes,look,dir','while (!nodes.back().empty())§const vector<Cor>& cur = nodes.back()§for (const Cor& cell : cur)§for (int direction = 0; direction < 4; ++direction)','가장 최근 층의 칸마다 아래 · 오른쪽 · 위 · 왼쪽을 본다.'],
+ ['skip,dist',"if (nex_x < 0 || nex_x >= H) continue§if (nex_y < 0 || nex_y >= W) continue§if (board[nex_x][nex_y] == '#') continue§if (dist[nex_x][nex_y] != NOTIN) continue",'보드 밖, 벽, 이미 숫자가 적힌 칸은 건너뛴다.'],
+ ['rec,dist,arrow,nex','dist[nex_x][nex_y] = dist[x][y] + 1§arrow[nex_x][nex_y] = Cor(x, y)§nex.push_back(Cor(nex_x, nex_y))§nodes.push_back(nex)','새 칸에 (지금 칸 + 1)을 적고, 어디서 왔는지 화살표를 남기고, 다음 층에 넣는다.'],
+ ['back,arrow',"if (dist[goal.first][goal.second] == NOTIN)§int cur_x = goal.first§while (arrow[cur_x][cur_y] != Cor(NOTIN, NOTIN))§res[cur_x][cur_y] = 'o'§cur_x = nex_x, cur_y = nex_y",'G에서 화살표를 거꾸로 따라가며 o를 찍는다.'],
+ ['out','cout << "----- solution -----"§cout << str << endl§cout << "length = "','경로가 그려진 보드와 길이를 출력.']],
+chunks:[['#include','헤더',''],['// 「좌표」','Cor 타입 · DIR · NOTIN','DIR 순서: 아래, 오른쪽, 위, 왼쪽'],['// 미로 솔버','solve: 준비','nodes · dist · arrow 만들기, S에 0'],['// BFS 실행','BFS: 층별로 넓혀 가기','while → 칸마다 → 방향마다'],['// 도달할 수 없는 경우','경로 복원과 출력','G에서 화살표 거꾸로'],['int main','main: 입력, S · G 찾기','']],
+sim:{t:'bmaze',board:['S..#..','##.#.#','......','.####.','....#G']}};
+
+P.domino={ch:'lgy',title:'도미노 깔기 (최대 매칭)',algo:'이분 매칭 · 체스판 색칠 + 증가 경로 DFS',
+sum:`보드에 1×2 도미노를 겹치지 않게 최대한 많이 깐다. 보드를 체스판처럼 칠하면 도미노 하나는 언제나 "검은 칸 하나 + 흰 칸 하나"를 덮는다. 그래서 검은 칸(왼쪽)과 붙어 있는 흰 칸(오른쪽)을 간선으로 이은 이분 그래프에서 짝을 최대한 많이 만드는 문제(최대 매칭)가 된다. 짝을 만들 때 흰 칸이 이미 다른 검은 칸의 짝이면, 그 검은 칸에게 다른 흰 칸으로 옮길 수 있는지 물어보고(dfs), 옮길 수 있으면 자리를 넘겨받는다.`,
+keys:['칸 번호 = i × W + j. 왼쪽 정점 = 검은 칸((i + j)가 짝수), 오른쪽 정점 = 흰 칸','l2r[l] = 검은 칸 l의 짝(흰 칸), r2l[r] = 흰 칸 r의 짝. 없으면 −1','dfs(l) = "l에게 짝을 찾아 줄 수 있나?" 빈 흰 칸이 있으면 바로, 없으면 그 칸의 짝을 다른 데로 옮겨 본다','seen[l]로 한 번의 탐색에서 같은 검은 칸을 두 번 묻지 않는다 (무한 반복 방지)','짝을 하나 늘릴 때마다 while을 처음부터 다시 → 더 못 늘리면 끝. 짝 수 = 도미노 수'],
+trap:['BipartiteMatching(H*W, H*W): 정점 번호를 칸 번호 그대로 쓰므로 크기를 H×W로 잡는다 (안 쓰는 번호도 있음)','간선은 검은 칸 → 흰 칸 방향만 추가한다 ((i + j) % 2가 1이면 continue)','r2l[r] == −1 || dfs(r2l[r], seen) — 앞이 참이면 뒤는 실행되지 않는다 (단락 평가)','dfs가 true로 돌아올 때마다 그 단계의 l2r, r2l이 바뀐다 → 경로 위 짝이 한 칸씩 밀린다','같은 행이면 가로 도미노 -, 다른 행이면 세로 도미노 |'],
+cx:'O(V × E) — 칸 수 V, 인접 쌍 E',
+code:`#include <iostream>
+#include <vector>
+#include <string>
+#include <utility>
+using namespace std;
+
+// 이분 매칭을 해결하기 위한 클래스
+class BipartiteMatching {
+ private:
+    // 왼쪽 정점 수와 오른쪽 정점 수
+    int size_left, size_right;
+
+    // list[l]: 왼쪽 정점 l과 인접한 오른쪽 정점들의 집합
+    vector<vector<int>> list;
+
+    // 계산 결과
+    // l2r[l]: 왼쪽 정점 l과 짝이 되는 오른쪽 정점
+    // r2l[r]: 오른쪽 정점 r과 짝이 되는 왼쪽 정점
+    // 매칭되지 않은 부분은 -1로 둔다
+    vector<int> l2r, r2l;
+
+ public:
+    // 생성자
+    BipartiteMatching(int sl, int sr) :
+        size_left(sl), size_right(sr), list(sl) {}
+
+    // 이분 그래프의 간선을 추가한다
+    // 왼쪽 정점 l과 오른쪽 정점 r을 잇는다
+    void add_edge(int l, int r) { list[l].push_back(r); }
+
+    // 왼쪽 정점 l을 시작점으로 하는 증가 경로를 탐색한다
+    // seen[l]: 왼쪽 정점 l에서의 탐색이 이미 수행되었는지 여부
+    // 반환값: 증가 경로가 존재하면 true, 없으면 false
+    bool dfs(int l, vector<bool>& seen) {
+        // 이미 탐색한 정점이면 false를 반환한다
+        if (seen[l]) return false;
+
+        // 탐색했다고 표시한다
+        seen[l] = true;
+
+        // 오른쪽 정점들을 순서대로 탐색한다
+        for (int r : list[l]) {
+            // 오른쪽 정점 r이 아직 아무와도 매칭되지 않았다면 true를 반환한다
+            // 또는 이미 매칭된 왼쪽 정점으로 되돌아가서
+            // 증가 경로를 찾을 수 있으면 true를 반환한다
+            if (r2l[r] == -1 || dfs(r2l[r], seen)) {
+                l2r[l] = r;
+                r2l[r] = l;
+                return true;
+            }
+        }
+
+        // 증가 경로를 찾지 못한 경우 false를 반환한다
+        return false;
+    }
+
+    // 이분 매칭 문제를 해결한다
+    // 반환값: (왼쪽 정점, 오른쪽 정점) 쌍으로 이루어진 매칭 간선들의 집합
+    vector<pair<int, int>> solve() {
+        // 매칭 간선 목록
+        vector<pair<int, int>> res;
+
+        // 초기화
+        l2r.assign(size_left, -1);
+        r2l.assign(size_right, -1);
+
+        // 더 이상 증가 경로를 찾을 수 없을 때까지 반복한다
+        while (true) {
+            // 매칭이 갱신되었는지 나타내는 플래그 변수
+            bool update = false;
+
+            // 같은 왼쪽 정점을 중복 탐색하는 것을 막기 위한 배열
+            vector<bool> seen(size_left, false);
+
+            // 왼쪽 정점 l을 순서대로 탐색한다
+            for (int l = 0; l < size_left; ++l) {
+                // 이미 매칭된 정점이면 건너뛴다
+                if (l2r[l] != -1) continue;
+
+                // 증가 경로를 찾으면 플래그를 세우고 반복을 계속한다
+                if (dfs(l, seen)) {
+                    update = true;
+                    break;
+                }
+            }
+
+            // 더 이상 증가 경로가 없으면 반복을 종료한다
+            if (!update) break;
+        }
+
+        // 최종적으로 매칭된 간선들을 모아 반환한다
+        for (int l = 0; l < size_left; ++l) {
+            if (l2r[l] != -1) res.emplace_back(l, l2r[l]);
+        }
+        return res;
+    }
+};
+
+// 도미노 타일링 솔버 (보드에 타일링을 채워 넣는다)
+// 반환값은 채워 넣은 도미노의 개수
+int solve(vector<string>& board) {
+    // 상하좌우 4방향 이동을 나타내는 벡터
+    static const vector<int> dx = {1, 0, -1, 0};
+    static const vector<int> dy = {0, 1, 0, -1};
+
+    // 보드의 세로, 가로 크기
+    int H = board.size(), W = board[0].size();
+
+    // 이분 그래프를 구성한다
+    BipartiteMatching bm(H * W, H * W);
+    for (int i = 0; i < H; ++i) {
+        for (int j = 0; j < W; ++j) {
+            // 'x'인 칸은 사용할 수 없으므로 건너뛴다
+            if (board[i][j] == 'x') continue;
+
+            // 흑백 체스판 색칠에서 검은 칸이 아닌 경우 건너뛴다
+            if ((i + j) % 2) continue;
+
+            // 상하좌우 인접 칸을 확인한다
+            for (int dir = 0; dir < 4; ++dir) {
+                int ni = i + dx[dir];
+                int nj = j + dy[dir];
+
+                // 보드 바깥이면 건너뛴다
+                if (ni < 0 || ni >= H || nj < 0 || nj >= W) continue;
+
+                // 'x'인 칸은 사용할 수 없으므로 건너뛴다
+                if (board[ni][nj] == 'x') continue;
+
+                // 이분 그래프의 간선을 추가한다
+                bm.add_edge(i * W + j, ni * W + nj);
+            }
+        }
+    }
+
+    // 이분 매칭의 결과(최대 매칭)를 구한다
+    const vector<pair<int, int>>& res = bm.solve();
+
+    // 매칭 결과를 보드 위 도미노 배치로 반영한다
+    for (const pair<int, int>& lr : res) {
+        int l = lr.first, r = lr.second;
+        int li = l / W, lj = l % W;
+        int ri = r / W, rj = r % W;
+
+        if (li == ri) {
+            // 같은 행에 있다면 가로 도미노
+            board[li][lj] = '-';
+            board[ri][rj] = '-';
+        } else {
+            // 같은 열에 있다면 세로 도미노
+            board[li][lj] = '|';
+            board[ri][rj] = '|';
+        }
+    }
+    return res.size();
+}
+
+int main() {
+    // 입력
+    cout << "Domino Tiling Input:" << endl;
+    int H, W;
+    cin >> H >> W;
+    vector<string> board(H);
+    for (string& row : board) cin >> row;
+
+    // 도미노 타일링을 수행한다
+    int max_num = solve(board);
+
+    // 결과를 출력한다
+    cout << "num of domino: " << max_num << endl;
+    for (const string& row : board) cout << row << endl;
+}`,
+nodes:[N('in','H, W · board',0,'cin >> H >> W§for (string& row : board) cin >> row','. = 빈칸, x = 못 쓰는 칸'),
+ N('bm','BipartiteMatching bm',1,'BipartiteMatching bm(H * W, H * W)§BipartiteMatching(int sl, int sr)','이분 매칭을 푸는 객체'),
+ N('list','list[l] 인접 목록',1,'vector<vector<int>> list;§void add_edge(int l, int r)§for (int r : list[l])','검은 칸 l과 붙어 있는 흰 칸들'),
+ N('match','l2r[] · r2l[]',1,'vector<int> l2r, r2l;§l2r.assign(size_left, -1)§r2l.assign(size_right, -1)§l2r[l] = r;§r2l[r] = l;','서로의 짝. −1 = 짝 없음'),
+ N('seen','seen[]',1,'vector<bool> seen(size_left, false)§if (seen[l]) return false§seen[l] = true','이번 탐색에서 이미 물어본 검은 칸'),
+ N('build','그래프 만들기',2,"if (board[i][j] == 'x') continue§if ((i + j) % 2) continue§for (int dir = 0; dir < 4; ++dir)§bm.add_edge(i * W + j, ni * W + nj)",'검은 칸마다 4방향 흰 칸으로 간선'),
+ N('dfs','dfs(l) 증가 경로',2,'bool dfs(int l, vector<bool>& seen)§if (r2l[r] == -1 || dfs(r2l[r], seen))§return true;§return false;','l에게 짝을 찾아 준다. 필요하면 남의 짝을 옮긴다'),
+ N('loop','solve 반복',2,'while (true)§bool update = false§if (l2r[l] != -1) continue§if (dfs(l, seen))§update = true§if (!update) break','짝 없는 검은 칸마다 dfs, 늘면 처음부터'),
+ N('put','보드에 그리기',2,"int li = l / W, lj = l % W§int ri = r / W, rj = r % W§board[li][lj] = '-'§board[li][lj] = '|'",'짝 → 도미노 기호'),
+ N('out','출력',3,'cout << "num of domino: "§for (const string& row : board) cout << row','도미노 수와 보드')],
+edges:[['in','build','보드'],['build','list','add_edge'],['bm','list','멤버'],['bm','match','멤버'],['loop','dfs','짝 없는 l'],['seen','dfs','중복 방지'],['list','dfs','이웃 흰 칸'],['dfs','dfs','짝을 옮겨 보기'],['dfs','match','짝 갱신'],['match','loop','l2r[l] != −1?'],['match','put','결과 쌍'],['put','out','보드']],
+flow:[['in','cin >> H >> W§for (string& row : board) cin >> row','보드를 읽는다. x는 쓸 수 없는 칸.'],
+ ['build,bm,list',"BipartiteMatching bm(H * W, H * W)§if (board[i][j] == 'x') continue§if ((i + j) % 2) continue§bm.add_edge(i * W + j, ni * W + nj)",'체스판처럼 칠해서, 검은 칸마다 붙어 있는 흰 칸으로 간선을 잇는다.'],
+ ['loop,match,seen','l2r.assign(size_left, -1)§r2l.assign(size_right, -1)§while (true)§vector<bool> seen(size_left, false)§if (l2r[l] != -1) continue','짝이 없는 검은 칸을 앞에서부터 찾아 dfs를 시도한다.'],
+ ['dfs,seen,list','if (seen[l]) return false§seen[l] = true§for (int r : list[l])','dfs(l): 이미 물어본 칸이면 실패, 아니면 표시하고 이웃 흰 칸을 차례로 본다.'],
+ ['dfs,match','if (r2l[r] == -1 || dfs(r2l[r], seen))§l2r[l] = r;§r2l[r] = l;§return true;','흰 칸이 비어 있으면 바로 짝. 이미 짝이 있으면 그 짝에게 dfs로 "다른 칸으로 옮길 수 있니?"라고 묻고, 되면 자리를 넘겨받는다.'],
+ ['loop','update = true§if (!update) break','짝을 하나 늘렸으면 처음부터 다시. 더 못 늘리면 끝.'],
+ ['put,out',"int li = l / W, lj = l % W§board[li][lj] = '-'§board[li][lj] = '|'§cout << \"num of domino: \"",'짝 하나 = 도미노 하나. 같은 행이면 -, 아니면 | 로 그리고 출력.']],
+chunks:[['#include','헤더',''],['// 이분 매칭을 해결하기 위한 클래스','클래스: 멤버 변수 · 생성자 · add_edge','l2r, r2l = 짝 기록'],['// 왼쪽 정점 l을 시작점으로','dfs: 증가 경로 찾기','핵심 한 줄: r2l[r] == −1 || dfs(r2l[r], seen)'],['// 이분 매칭 문제를 해결한다','solve: 짝이 안 늘 때까지 반복',''],['// 도미노 타일링 솔버','보드 → 이분 그래프','검은 칸만 왼쪽 정점'],['// 매칭 결과를 보드 위','짝 → 도미노 기호',''],['int main','main','']],
+sim:{t:'domino',board:['...','.x.','...']}};
+
 const CONCEPTS=[
  {id:'graph',l:'그래프 표현',p:[0,.45],q:[.5,0],d:'정점과 간선. 이 노트의 코드는 인접 리스트(vector a[x]) 아니면 간선 리스트(struct Edge 배열) 둘 중 하나로 저장한다. 다익스트라·Prim·위상 정렬은 인접 리스트, Kruskal·벨만-포드는 간선 리스트.',probs:['minc1','prim','kruskal','work']},
  {id:'dfs',l:'DFS · 재귀',p:[.25,.1],q:[.15,.2],d:'한 방향으로 끝까지 들어갔다가 돌아오는 탐색. 함수가 자기 자신을 부르는 재귀로 짜면 "돌아오는 지점"이 자동으로 생긴다.',probs:['trav','nm1','nqueen']},
