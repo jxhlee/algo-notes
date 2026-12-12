@@ -517,8 +517,9 @@ input.pin.ok{background:var(--mint)}input.pin.no{background:color-mix(in srgb,va
 .ovf .mu{padding:6px 4px;gap:1px}.ovf .mc{width:24px;height:24px;font-size:14px}.ovf .mu-cells{grid-template-columns:repeat(var(--c),24px);gap:3px}.ovf .mu-r{padding:1px 6px;grid-template-columns:4.4em auto 1.2em}.ovf .mu-line{width:calc(var(--c) * 27px - 3px)}
 @media(max-width:700px){.sio{grid-template-columns:minmax(0,1fr)}.sample,.funcs{padding:4px 12px 8px}.mc{width:28px;height:32px;font-size:16px}.mu-cells{grid-template-columns:repeat(var(--c),28px)}.mu-r{grid-template-columns:3.8em auto 1.2em;gap:6px}.mu-line{width:calc(var(--c) * 32px - 4px)}.calls>div{grid-template-columns:minmax(0,1fr)}}
 /* 가독성 */
-.sfig:has(.mgw,.mu){height:auto;min-height:0;overflow:visible}.sfig:has(.mgw,.mu)>*{position:static}
-.fig:has(>.mgw),.fig:has(>.mu){min-height:0}
+/* HTML로 그린 그림(체스판·세로셈·미로 등)은 상자 높이를 내용에 맞춘다 — SVG만 고정 높이 */
+.fig:not(:has(>svg)){height:auto!important;min-height:0!important}
+.fig:not(:has(>svg))>*{position:relative}
 li{margin:4px 0}.keys li,.traps li,.story ol li{line-height:1.75;margin:6px 0}
 .st-text{line-height:1.85}.fold-in p,.fold-in li{line-height:1.75}
 .fc-what{line-height:1.6}.fc-why{line-height:1.6}
@@ -557,13 +558,13 @@ code,pre{word-break:normal;overflow-wrap:normal}
 </head>
 <body>
 <div id="app"><p style="padding:24px">불러오는 중…</p></div>
-<script src="data.js"></script>
-<script src="sim.js"></script>
-<script src="guide.js"></script>
-<script src="lgy.js"></script>
-<script src="graph.js"></script>
-<script src="walk.js"></script>
-<script src="sample.js"></script>
-<script src="app.js"></script>
+<script src="data.js?v=20261212b"></script>
+<script src="sim.js?v=20261212b"></script>
+<script src="guide.js?v=20261212b"></script>
+<script src="lgy.js?v=20261212b"></script>
+<script src="graph.js?v=20261212b"></script>
+<script src="walk.js?v=20261212b"></script>
+<script src="sample.js?v=20261212b"></script>
+<script src="app.js?v=20261212b"></script>
 </body>
 </html>
