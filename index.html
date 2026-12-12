@@ -539,6 +539,16 @@ code,pre{word-break:normal;overflow-wrap:normal}
 .hb-ans .code{background:transparent;border-radius:0;min-width:0}.hb-ans .cl i{width:2.6em;padding-right:10px}
 .hb-r:empty{display:none}.hb-r{padding:4px 12px 10px;border-top:1px solid color-mix(in srgb,#c9a227 35%,transparent)}.hb-r .score{margin:6px 0}
 @media(max-width:700px){.hb{margin:6px 6px 8px 6px}}
+/* 블록 채우기 2단 */
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.hgrid.solo{grid-template-columns:minmax(0,15em) minmax(0,1fr)}
+.hpane{border:1.5px solid var(--line2);border-radius:14px;overflow:hidden;min-width:0}.hpane-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--soft)}.hpane-h b{font-size:15px}
+.hpane .note{margin:0;font-size:13px}
+.seg.sm button{min-height:32px;padding:3px 12px;font-size:13px}
+.hsc{position:relative;max-height:min(78vh,900px);overflow:auto}.hsc>.code{border-radius:0;min-height:100%}
+.hb.ans{border-color:color-mix(in srgb,#c9a227 70%,transparent)}.hb.ans .hb-h{padding:6px 14px}
+.hb-ans .cl.ok{background:color-mix(in srgb,#1f9d6a 16%,transparent)}.hb-ans .cl.no{background:color-mix(in srgb,var(--bad) 18%,transparent)}
+.hgrid .hb{margin-left:2.6em}.hgrid .cl i{width:2.6em;padding-right:10px}
+@media(max-width:900px){.hgrid,.hgrid.solo{grid-template-columns:minmax(0,1fr)}.hsc{max-height:none}.hgrid .hb{margin-left:6px}}
 @media(max-width:1100px){.run{grid-template-columns:minmax(0,1fr)}.rright{position:static}}
 @media(max-width:600px){.arow{grid-template-columns:minmax(0,1fr);gap:4px}.ac{min-width:38px}.ac b{font-size:14px}}
 @media(max-width:1100px){.sgrid,.trace,.cgrid,.tgrid{grid-template-columns:minmax(0,1fr)}.vis,.scode,.cside{position:static;max-height:none}.sc{max-height:420px}.mapgrid{grid-template-columns:minmax(0,1fr)}}
@@ -571,13 +581,13 @@ code,pre{word-break:normal;overflow-wrap:normal}
 </head>
 <body>
 <div id="app"><p style="padding:24px">불러오는 중…</p></div>
-<script src="data.js?v=20261212c"></script>
-<script src="sim.js?v=20261212c"></script>
-<script src="guide.js?v=20261212c"></script>
-<script src="lgy.js?v=20261212c"></script>
-<script src="graph.js?v=20261212c"></script>
-<script src="walk.js?v=20261212c"></script>
-<script src="sample.js?v=20261212c"></script>
-<script src="app.js?v=20261212c"></script>
+<script src="data.js?v=20261212d"></script>
+<script src="sim.js?v=20261212d"></script>
+<script src="guide.js?v=20261212d"></script>
+<script src="lgy.js?v=20261212d"></script>
+<script src="graph.js?v=20261212d"></script>
+<script src="walk.js?v=20261212d"></script>
+<script src="sample.js?v=20261212d"></script>
+<script src="app.js?v=20261212d"></script>
 </body>
 </html>

@@ -199,7 +199,7 @@ function gridView(host,p,id){let rev=false;const sim=SIMS[p.sim.t](p.sim),G=sim.
 /* ── 코드 암기 ── */
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const OPS=new Set(['==','!=','<=','>=','<','>','+=','-=','++','--','&&','||','=','+','-','*','/','!']);
-function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='read',lvl=1,seed=1,holes=null,typed={},shown={};
+function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='read',lvl=1,seed=1,holes=null,typed={},shown={},res={};
  const pr=prog(id);const rangeOf=()=>ci<0?{a:0,b:L.length-1,t:'전체 코드',d:'처음부터 끝까지 한 번에'}:CH[ci];
  function markDone(){if(ci<0)return;if(!pr.ck.includes(ci)){pr.ck.push(ci);save();side()}const ch=$(`.chip[data-k="${ci}"]`,host);if(ch)ch.classList.add('done')}
  function build(){const R=rangeOf();const k=ci<0?'전체':`${ci+1} / ${CH.length}`;
@@ -207,8 +207,8 @@ function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='rea
   <div class="memhead"><div><p class="kicker">${k}</p><h3>${esc(R.t)}</h3>${R.d?`<p class="memo">${esc(R.d)}</p>`:''}</div>
   <div class="seg" role="tablist">${[['read','보기'],['blank','빈칸'],['hole','블록 채우기'],['order','순서'],['write','쓰기']].map(([m,l])=>`<button role="tab" aria-selected="${m===mode}" data-m="${m}">${l}</button>`).join('')}</div></div>
   <div id="mb"></div><div class="memnav"><button class="btn" id="mp"${ci<=0?' disabled':''}>← 이전 조각</button><button class="btn pri" id="mn">${ci>=0&&ci<CH.length-1?'다음 조각 →':ci<0?'처음 조각으로':'전체 코드로 →'}</button></div>`;
-  $$('.chips .chip',host).forEach(b=>b.onclick=()=>{ci=+b.dataset.k;holes=null;build()});$$('.seg button',host).forEach(b=>b.onclick=()=>{mode=b.dataset.m;build()});
-  $('#mp',host).onclick=()=>{ci=ci<0?CH.length-1:ci-1;holes=null;build()};$('#mn',host).onclick=()=>{ci=ci<0?0:ci<CH.length-1?ci+1:-1;holes=null;build()};
+  $$('.chips .chip',host).forEach(b=>b.onclick=()=>{ci=+b.dataset.k;build()});$$('.seg button',host).forEach(b=>b.onclick=()=>{mode=b.dataset.m;build()});
+  $('#mp',host).onclick=()=>{ci=ci<0?CH.length-1:ci-1;build()};$('#mn',host).onclick=()=>{ci=ci<0?0:ci<CH.length-1?ci+1:-1;build()};
   const mb=$('#mb',host);({read,blank,hole,order,write})[mode](mb,R)}
  function read(mb,R){mb.innerHTML=`<div class="scroll">${codeHTML(L,null,R.a,R.b)}</div><p class="tip">소리 내어 읽고, 눈을 감고 떠올려 본 뒤 <button class="link" id="go">빈칸으로 확인 →</button></p>`;$('#go',mb).onclick=()=>{mode='blank';build()}}
  function blank(mb,R){const rnd=rng(seed*977+ci*131+lvl*7);let n=0;let rows='';
@@ -223,35 +223,44 @@ function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='rea
   $('#bc',mb).onclick=()=>{let g=0;ins.forEach(x=>{const y=same(x.value,x.dataset.a);x.classList.toggle('ok',y);x.classList.toggle('no',!y);if(y)g++});$('#bsc',mb).textContent=`${g} / ${ins.length} 정답`+(g===ins.length?' — 이 조각 완료!':'');if(g===ins.length)markDone()};
   $('#bs',mb).onclick=()=>ins.forEach(x=>{x.value=x.dataset.a;x.className=x.className.replace(/ ?(ok|no)/g,'')+' shown'});if(ins[0])ins[0].focus({preventScroll:true})}
 
- /* 블록 채우기: 전체 코드를 보여 주고 고른 조각만 통째로 비운다 */
- function hole(mb){if(!holes)holes=new Set(ci<0?CH.map((c,k)=>k).filter(k=>CH[k].b-CH[k].a>=2).slice(1):[ci]);
-  const sq=x=>x.replace(/\s+/g,'');const ord=CH.map((c,k)=>({...c,k})).sort((x,y)=>x.a-y.a);
-  let body='',i=0;
-  while(i<L.length){const c=ord.find(o=>o.a===i&&holes.has(o.k));
-   if(c){const ans=L.slice(c.a,c.b+1),n=ans.filter(x=>x.trim()).length;
-    body+=`<div class="hb${shown[c.k]?' open':''}" data-k="${c.k}"><div class="hb-h"><span class="hb-t"><b>${c.k+1}.</b> ${esc(c.t)} <small>${c.a+1}–${c.b+1}번 줄 · ${n}줄</small></span><span class="hb-b"><button class="btn sm pri" data-act="chk">채점</button><button class="btn sm" data-act="ans">${shown[c.k]?'다시 쓰기':'정답 보기'}</button></span></div>`+
-     (shown[c.k]?`<div class="hb-ans">${codeHTML(L,null,c.a,c.b)}</div>`:`<textarea class="hb-ta" rows="${Math.max(3,ans.length)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(c.t)} 코드 입력" placeholder="여기에 ${c.a+1}–${c.b+1}번 줄을 기억나는 대로 쓰기">${esc(typed[c.k]||'')}</textarea>`)+`<div class="hb-r" aria-live="polite"></div></div>`;i=c.b+1;continue}
-   body+=`<div class="cl"><i>${i+1}</i><span>${hl(L[i])||' '}</span></div>`;i++}
-  mb.innerHTML=`<p class="tip">코드 전체에서 고른 조각만 비워 둔다. 앞뒤 코드를 보면서 빈 상자에 그 부분을 통째로 써 보자. 들여쓰기·빈 줄은 채점에서 무시, Tab = 공백 4칸.</p>
-  <div class="hpick"><span>가릴 조각</span>${CH.map((c,k)=>`<button class="chip sm${holes.has(k)?' on':''}" data-h="${k}"><b>${k+1}</b> ${esc(c.t)}</button>`).join('')}<button class="link" data-hall="1">모두</button><button class="link" data-hall="0">하나도 안 가리기</button></div>
-  <div class="tools"><button class="btn pri" id="hca">전체 채점</button><button class="btn" id="hclr">모두 지우기</button><span class="score" id="hsc" aria-live="polite">${holes.size}개 조각을 비웠다.</span></div>
-  <div class="scroll"><div class="code hcode">${body}</div></div>`;
+
+ /* 블록 채우기: 왼쪽 = 정답(대조/그냥 보기/숨기기), 오른쪽 = 전체 코드 속 핵심 부분만 빈칸 */
+ function hole(mb){const CORE=/헤더|전역|구조체|입력|출력|main|초기화|배열|마무리|생성자|타입/;
+  if(!holes){holes=new Set(CH.map((c,k)=>k).filter(k=>!CORE.test(CH[k].t)));if(!holes.size)holes.add(CH.length-1)}
+  let am=localStorage.getItem('algo-holeans')||(innerWidth<900?'hide':'cmp');
+  const sq=x=>x.replace(/\s+/g,'');const ord=CH.map((c,k)=>({...c,k})).sort((x,y)=>x.a-y.a);const num=new Map([...holes].sort((x,y)=>CH[x].a-CH[y].a).map((k,j)=>[k,j+1]));
+  const lab=k=>`<b>빈칸 ${num.get(k)}</b> ${esc(CH[k].t)}`;
+  function walk(fn,blk){let o='',i=0;while(i<L.length){const c=ord.find(q=>q.a===i&&holes.has(q.k));if(c){o+=blk(c);i=c.b+1}else{o+=fn(i);i++}}return o}
+  const line=(i,cls='')=>`<div class="cl${cls}" data-i="${i}"><i>${i+1}</i><span>${hl(L[i])||' '}</span></div>`;
+  function leftHTML(){if(am==='plain')return`<div class="code">${L.map((x,i)=>line(i)).join('')}</div>`;
+   return`<div class="code">${walk(i=>line(i),c=>{const r=res[c.k];let o='';for(let i=c.a;i<=c.b;i++)o+=line(i,r&&r[i]!=null?(r[i]?' ok':' no'):'');return`<div class="hb ans${r?(Object.values(r).every(Boolean)?' ok':' no'):''}" data-k="${c.k}"><div class="hb-h"><span class="hb-t">${lab(c.k)}</span></div><div class="hb-ans"><div class="code">${o}</div></div></div>`})}</div>`}
+  function rightHTML(){return`<div class="code hcode">${walk(i=>line(i),c=>{const n=L.slice(c.a,c.b+1).length;
+   return`<div class="hb" data-k="${c.k}"><div class="hb-h"><span class="hb-t">${lab(c.k)} <small>${c.a+1}–${c.b+1}번 줄</small></span><span class="hb-b"><button class="btn sm pri" data-act="chk">채점</button><button class="btn sm" data-act="hint" title="첫 줄 보여 주기">힌트</button></span></div><textarea class="hb-ta" rows="${Math.max(2,n)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="빈칸 ${num.get(c.k)} 코드 입력" placeholder="${c.a+1}–${c.b+1}번 줄을 써 보세요">${esc(typed[c.k]||'')}</textarea><div class="hb-r" aria-live="polite"></div></div>`})}</div>`}
+  mb.innerHTML=`<p class="tip">전체 코드에서 <b>핵심 부분만</b> 빈칸으로 비웠어요. 앞뒤 코드를 보면서 오른쪽 노란 상자를 채우고 채점하세요. 왼쪽 정답 칸은 대조(빈칸 위치 표시 · 채점 결과 색칠) / 그냥 보기 / 숨기기로 바꿀 수 있어요.</p>
+  <div class="hpick"><span>빈칸으로 만들 부분</span>${CH.map((c,k)=>`<button class="chip sm${holes.has(k)?' on':''}" data-h="${k}"><b>${k+1}</b> ${esc(c.t)}</button>`).join('')}<button class="link" data-hall="core">핵심만</button><button class="link" data-hall="all">전부</button></div>
+  <div class="tools"><button class="btn pri" id="hca">전체 채점</button><button class="btn" id="hclr">모두 지우기</button><span class="score" id="hsc" aria-live="polite">빈칸 ${holes.size}개</span></div>
+  <div class="hgrid${am==='hide'?' solo':''}"><section class="hpane hl-pane"><div class="hpane-h"><b>정답</b><div class="seg sm" role="tablist">${[['cmp','대조'],['plain','그냥 보기'],['hide','숨기기']].map(([m,l])=>`<button role="tab" aria-selected="${m===am}" data-am="${m}">${l}</button>`).join('')}</div></div>${am==='hide'?'':`<div class="scroll hsc" id="hL">${leftHTML()}</div>`}</section>
+  <section class="hpane"><div class="hpane-h"><b>연습</b><span class="note">노란 상자 = 빈칸</span></div><div class="scroll hsc" id="hR">${rightHTML()}</div></section></div>`;
   $$('[data-h]',mb).forEach(b=>b.onclick=()=>{const k=+b.dataset.h;holes.has(k)?holes.delete(k):holes.add(k);build()});
-  $$('[data-hall]',mb).forEach(b=>b.onclick=()=>{holes=new Set(b.dataset.hall==='1'?CH.map((c,k)=>k):[]);build()});
-  function grade(box){const k=+box.dataset.k,c=CH[k],exp=L.slice(c.a,c.b+1).filter(x=>x.trim()),ta=$('.hb-ta',box),r=$('.hb-r',box);if(!ta)return null;
-   const got=ta.value.split('\n').filter(x=>x.trim());let g=0,out='';
-   exp.forEach((e,j)=>{const y=got[j]!=null&&sq(got[j])===sq(e);if(y)g++;out+=`<div class="wl ${y?'ok':'no'}"><b>${y?'✓':'✗'}</b><span>${hl(e.trim())}</span>${!y?`<em>내 답: ${esc(got[j]!=null?got[j].trim():'(없음)')}</em>`:''}</div>`});
-   if(got.length>exp.length)out+=`<p class="note">줄이 ${got.length-exp.length}개 더 많다.</p>`;
+  $$('[data-hall]',mb).forEach(b=>b.onclick=()=>{holes=b.dataset.hall==='all'?new Set(CH.map((c,k)=>k)):null;build()});
+  $$('[data-am]',mb).forEach(b=>b.onclick=()=>{localStorage.setItem('algo-holeans',b.dataset.am);build()});
+  const hL=$('#hL',mb),hR=$('#hR',mb);
+  if(hL){let lock=0;const sync=(from,to)=>()=>{if(lock)return;lock=1;const blk=[...from.querySelectorAll('[data-i],.hb')].find(e=>e.offsetTop+e.offsetHeight>from.scrollTop);if(blk){const key=blk.classList.contains('hb')?`.hb[data-k="${blk.dataset.k}"]`:`[data-i="${blk.dataset.i}"]`;let t=to.querySelector(key);if(!t&&blk.dataset.i!=null){const ln=+blk.dataset.i;const c=CH.find((q,k)=>holes.has(k)&&q.a<=ln&&ln<=q.b);if(c)t=to.querySelector(`.hb[data-k="${CH.indexOf(c)}"]`)}if(t)to.scrollTop=t.offsetTop-(blk.offsetTop-from.scrollTop)}requestAnimationFrame(()=>lock=0)};hR.addEventListener('scroll',sync(hR,hL));hL.addEventListener('scroll',sync(hL,hR))}
+  function grade(box){const k=+box.dataset.k,c=CH[k],ta=$('.hb-ta',box),r=$('.hb-r',box);const exp=[];for(let i=c.a;i<=c.b;i++)if(L[i].trim())exp.push(i);
+   const got=ta.value.split('\n').filter(x=>x.trim());let g=0,out='';res[k]={};
+   exp.forEach((i,j)=>{const e=L[i],y=got[j]!=null&&sq(got[j])===sq(e);res[k][i]=y;if(y)g++;if(!y)out+=`<div class="wl no"><b>${i+1}</b><span>${hl(e.trim())}</span><em>내 답: ${esc(got[j]!=null?got[j].trim():'(없음)')}</em></div>`});
+   if(got.length>exp.length)out+=`<p class="note">줄이 ${got.length-exp.length}개 더 많아요.</p>`;
    const all=g===exp.length&&got.length===exp.length;box.classList.toggle('ok',all);box.classList.toggle('no',!all);
-   r.innerHTML=`<p class="score">${all?'✓ 완벽!':`${g} / ${exp.length} 줄 정답`}</p>${all?'':`<div class="wlist">${out}</div>`}`;if(all){const keep=ci;ci=k;markDone();ci=keep}return all}
-  $$('.hb',mb).forEach(box=>{const k=+box.dataset.k,ta=$('.hb-ta',box);
-   if(ta){ta.addEventListener('input',()=>{typed[k]=ta.value;box.classList.remove('ok','no')});
-    ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();ta.setRangeText('    ',ta.selectionStart,ta.selectionEnd,'end')}
-     else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();const st=ta.selectionStart,ls=ta.value.lastIndexOf('\n',st-1)+1,ind=ta.value.slice(ls,st).match(/^[ \t]*/)[0];ta.setRangeText('\n'+ind+(ta.value[st-1]==='{'?'    ':''),st,ta.selectionEnd,'end');typed[k]=ta.value}})}
-   $('[data-act=chk]',box).onclick=()=>{if(shown[k]){shown[k]=false;build();return}grade(box)};
-   $('[data-act=ans]',box).onclick=()=>{shown[k]=!shown[k];build()}});
-  $('#hca',mb).onclick=()=>{const bs=$$('.hb',mb).filter(b=>$('.hb-ta',b));const ok=bs.map(grade).filter(Boolean).length;$('#hsc',mb).textContent=bs.length?`${ok} / ${bs.length} 조각 완벽`:'채점할 빈 상자가 없다.'};
-  $('#hclr',mb).onclick=()=>{typed={};shown={};build()}}
+   r.innerHTML=`<p class="score">${all?'✓ 완벽!':`${g} / ${exp.length} 줄 정답 — 틀린 줄:`}</p>${all?'':`<div class="wlist">${out}</div>`}`;if(all){const keep=ci;ci=k;markDone();ci=keep}
+   const lb=hL&&am==='cmp'&&hL.querySelector(`.hb[data-k="${k}"]`);if(lb){lb.classList.toggle('ok',all);lb.classList.toggle('no',!all);$$('[data-i]',lb).forEach(e=>{const v=res[k][+e.dataset.i];e.classList.toggle('ok',v===true);e.classList.toggle('no',v===false)})}return all}
+  $$('#hR .hb',mb).forEach(box=>{const k=+box.dataset.k,ta=$('.hb-ta',box);
+   ta.addEventListener('input',()=>{typed[k]=ta.value;box.classList.remove('ok','no')});
+   ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();ta.setRangeText('    ',ta.selectionStart,ta.selectionEnd,'end')}
+    else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();const st=ta.selectionStart,ls=ta.value.lastIndexOf('\n',st-1)+1,ind=ta.value.slice(ls,st).match(/^[ \t]*/)[0];ta.setRangeText('\n'+ind+(ta.value[st-1]==='{'?'    ':''),st,ta.selectionEnd,'end');typed[k]=ta.value}});
+   $('[data-act=chk]',box).onclick=()=>grade(box);
+   $('[data-act=hint]',box).onclick=()=>{const c=CH[k];const f=L.slice(c.a,c.b+1).find(x=>x.trim());if(!ta.value.trim()){ta.value=f+'\n';typed[k]=ta.value}ta.focus()}});
+  $('#hca',mb).onclick=()=>{const bs=$$('#hR .hb',mb);const ok=bs.map(grade).filter(Boolean).length;$('#hsc',mb).textContent=`${ok} / ${bs.length} 빈칸 완벽`};
+  $('#hclr',mb).onclick=()=>{typed={};res={};build()}}
  function order(mb,R){const items=[];for(let i=R.a;i<=R.b;i++)if(L[i].trim())items.push({i,t:L[i]});const rnd=rng(seed*31+ci);const pool=items.map((x,k)=>({...x,k})).sort(()=>rnd()-.5);let pos=0,miss=0;
   mb.innerHTML=`<p class="tip">코드 줄이 섞여 있다. 위에서부터 순서대로 눌러 코드를 완성하자. 들여쓰기도 힌트.</p><div class="ordwrap"><div class="scroll"><div class="code" id="built"></div></div><div class="pool" id="pool"></div></div><p class="score" id="osc" aria-live="polite"></p><div class="tools"><button class="btn" id="or">다시 섞기</button></div>`;
   const built=$('#built',mb),poolEl=$('#pool',mb);
