@@ -132,3 +132,92 @@ domino:{story:'칸이 그려진 판에 1 × 2 크기 도미노를 겹치지 않�
   {n:'vector<pair<int,int>> solve()',r:'짝을 더 늘릴 수 없을 때까지 dfs를 반복하고, 짝 목록을 돌려준다.',in:'없음',out:'(왼쪽, 오른쪽) 짝 목록',how:['l2r, r2l을 모두 −1로','while (true): update = false, seen 새로 만들기','왼쪽 정점 l을 0부터: 이미 짝이 있으면 continue','dfs(l, seen)이 true면 update = true, break → while 처음으로','한 바퀴 돌았는데 update가 false면 더 못 늘림 → break','l2r[l] != −1인 쌍을 모아 반환'],ex:'짝을 하나 늘릴 때마다 처음부터 다시 도는 단순한 방식'},
   {n:'int solve(vector<string>& board)',r:'보드를 이분 그래프로 바꾸고, 매칭 결과를 보드에 도미노 기호로 그린다.',in:'board = 보드 (결과로 바뀐다)',out:'도미노 개수',how:['bm(H × W, H × W) 생성','모든 칸 (i, j): x면 continue, (i + j)가 홀수(흰 칸)면 continue','검은 칸이면 4방향 이웃 중 보드 안이고 x가 아닌 칸으로 add_edge(i × W + j, ni × W + nj)','res = bm.solve()','짝 (l, r)마다 칸 번호를 (행, 열)로: l / W, l % W','같은 행이면 두 칸에 -, 아니면 |'],ex:'칸 5 = (5 / 3, 5 % 3) = (1, 2)'}]}
 };
+
+/* 기존 13문제: 쉽게 말하면 · 호출 순서 · 함수(구간)별 설명 */
+const GUIDE_X={
+minc1:{easy:'"가장 가까운 동네부터 도장 찍기"다. 지금까지 알아낸 요금 중 가장 싼 도시는 다른 길로 돌아가 봤자 더 싸질 수 없으니 도장(확정)을 찍는다. 도장을 찍은 도시에서 출발하는 버스로 이웃 도시 요금이 더 싸지는지 확인하고, 이걸 반복한다.',
+ calls:[['main()','함수는 main 하나. 안에서 5구간으로 나뉜다'],['  ① 입력 · 그래프 저장','a[x].push_back(Edge(y, z))'],['  ② 초기화','dist = inf, dist[start] = 0'],['  ③ for k: 가장 싼 미확정 도시 x 고르기','n − 1번 반복 ↺'],['  ④ check[x] = true, 이웃 완화','dist[y] = min(dist[y], dist[x] + cost)'],['  ⑤ 출력','dist[end]']],
+ funcs:[{n:'struct Edge { int to; int cost; }',r:'버스 한 대를 "도착 도시 + 요금"으로 묶는 상자.',in:'',out:'',how:['to = 도착 도시, cost = 요금','생성자 Edge(int to, int cost) 덕분에 Edge(y, z)처럼 한 줄로 만들 수 있다','a[x]는 x에서 출발하는 Edge들의 목록 (vector<Edge> a[1001])'],ex:'버스 "1 → 4, 1원" → a[1]에 Edge(4, 1)'},
+  {n:'① 입력과 그래프 저장 (for i < m)',r:'버스 정보를 읽어 출발 도시별 목록에 넣는다.',in:'x y z = x에서 y로 가는 요금 z',out:'',how:['cin >> x >> y >> z','a[x].push_back(Edge(y, z)) — 한 방향이라 a[y]에는 안 넣는다','마지막에 start, end를 읽는다'],ex:''},
+  {n:'② 초기화',r:'요금표를 "아직 모름"으로 채운다.',in:'',out:'',how:['dist[i] = inf (10억) — 아직 가는 방법을 모른다는 뜻','dist[start] = 0 — 출발 도시는 공짜','check[]는 전역이라 처음엔 모두 false'],ex:'dist = [0, ∞, ∞, ∞, ∞]'},
+  {n:'③ 가장 싼 미확정 도시 고르기 (for i = 1..n)',r:'확정 안 된 도시 중 dist가 가장 작은 x를 처음부터 끝까지 훑어 찾는다.',in:'',out:'x (없으면 −1)',how:['m = inf + 1, x = −1로 시작 (inf + 1이라 dist가 inf인 도시도 고를 수 있다)','check[i] == false && m > dist[i]이면 m = dist[i], x = i','다 훑고도 x == −1이면 고를 도시가 없다 → break'],ex:'dist = [0, 2, 3, 1, 10], 확정: 1 → x = 4 (1원)'},
+  {n:'④ 확정과 완화',r:'x를 확정하고, x에서 나가는 버스로 이웃 요금을 줄인다.',in:'',out:'',how:['check[x] = true','for i < a[x].size(): y = a[x][i].to','dist[y] > dist[x] + cost이면 dist[y] = dist[x] + cost (더 싼 길 발견)','이 ③ → ④를 n − 1번 반복'],ex:'x = 4, 4 → 5 요금 3: dist[5] = 10 > 1 + 3 → dist[5] = 4'},
+  {n:'⑤ 출력',r:'cout << dist[end]',in:'',out:'',how:['모든 반복이 끝나면 dist[end]가 최소 요금'],ex:'4'}]},
+
+nm1:{easy:'"자리 M개짜리 빈 의자에 숫자 카드를 앉히는" 놀이다. 첫 의자에 아직 안 쓴 카드를 하나 앉히고, 다음 의자로 간다. 의자가 다 차면 사진(출력)을 찍고, 마지막 카드를 일으켜 세워 다른 카드를 앉혀 본다. 이렇게 하면 모든 줄 세우기를 빠짐없이 한 번씩 보게 된다.',
+ calls:[['main()','n, m 입력 → arr, visited 준비 → DFS(0)'],['└ DFS(0)','첫째 자리 채우기'],['   └ DFS(1)','둘째 자리 채우기 ↺ (cnt == m이 될 때까지)'],['      └ Print()','m개가 다 찼을 때 vec 출력']],
+ funcs:[{n:'void Print()',r:'지금까지 고른 수열 vec을 한 줄로 출력한다.',in:'없음 (전역 vec 사용)',out:'없음',how:['for i < vec.size(): cout << vec[i] << \' \'','마지막에 줄바꿈'],ex:'vec = [1, 3] → "1 3 "'},
+  {n:'void DFS(int cnt)',r:'★ 핵심. cnt개를 이미 골랐을 때, 다음 자리에 올 숫자를 하나씩 정해 보는 재귀 함수.',in:'cnt = 지금까지 고른 개수',out:'없음',how:['종료 조건: cnt == m이면 Print() 하고 return','for i = 0..n−1: visited[i]가 true면 이미 쓴 숫자 → continue','visited[i] = true, vec.push_back(arr[i]) — 숫자를 고른다','DFS(cnt + 1) — 다음 자리로','돌아오면 vec.pop_back(), visited[i] = false — 원래대로 되돌려 다음 i를 넣을 수 있게'],ex:'DFS(0)에서 1 선택 → DFS(1)에서 2 선택 → DFS(2): cnt == 2 → "1 2" 출력'},
+  {n:'int main()',r:'n, m을 읽고 준비한 뒤 DFS(0)으로 출발.',in:'',out:'',how:['arr[i] = i + 1 → arr = {1, 2, …, n}','visited[i] = false','DFS(0)'],ex:''}]},
+
+nqueen:{easy:'"위층부터 한 층에 한 명씩 경비원을 세우는" 것과 같다. 층마다 몇 번째 칸에 세울지만 정하면 된다. 위층 경비원과 같은 세로줄이나 대각선이면 서로 보이니까 안 된다. 어떤 층에 세울 칸이 하나도 없으면 바로 위층으로 돌아가 그 경비원을 옆 칸으로 옮긴다.',
+ calls:[['main()','n 입력 → nqueen(0) → cnt 출력'],['└ nqueen(0)','0행의 열을 하나씩 시도'],['   ├ promising(0)','지금 놓은 퀸이 위쪽과 안 부딪히나?'],['   └ nqueen(1)','괜찮으면 다음 행으로 ↺ (row == n이면 cnt++)']],
+ funcs:[{n:'bool promising(int row)',r:'row행에 방금 놓은 퀸이 위쪽(0 ~ row−1행) 퀸들과 부딪히지 않는지 검사한다.',in:'row = 방금 퀸을 놓은 행',out:'안전하면 true',how:['for i = 0 ~ row−1: 위쪽 각 행의 퀸과 비교','같은 열: queen_col[row] == queen_col[i]','같은 대각선: row − i == |queen_col[row] − queen_col[i]| (세로 거리 = 가로 거리)','하나라도 걸리면 false, 다 통과하면 true','같은 행은 검사 안 한다: 한 행에 하나만 놓기 때문'],ex:'queen_col = [0, 2], row = 1: |2 − 0| = 2 ≠ 1 → 안전'},
+  {n:'void nqueen(int row)',r:'★ 핵심. row행에 퀸을 놓을 열을 하나씩 시도하는 재귀 함수.',in:'row = 이번에 퀸을 놓을 행',out:'없음 (cnt 증가)',how:['종료 조건: row == n이면 모든 행에 놓았다 → cnt++ 후 return','for col = 0 ~ n−1: queen_col[row] = col','promising(row)이면 nqueen(row + 1)','아니면 그 열은 포기 (가지치기) → 다음 col','되돌리기 코드가 없는 이유: 다음 col에서 queen_col[row]를 덮어쓰기 때문'],ex:'n = 4: (0,0) → (1,2) → 2행 놓을 곳 없음 → 돌아가서 (1,3) …'},
+  {n:'int main()',r:'n을 읽고 nqueen(0)을 부른 뒤 cnt 출력.',in:'',out:'',how:['cin >> n','nqueen(0)','cout << cnt'],ex:'4 → 2'}]},
+
+trav:{easy:'"집집마다 방문하는 우체부"를 생각하자. 왼쪽 골목을 먼저 다 돌고 오른쪽 골목을 도는 건 세 방법이 같다. 다른 건 "우리 집 문패를 언제 적느냐"뿐: 도착하자마자(전위), 왼쪽 골목을 다 돌고 와서(중위), 양쪽 골목을 다 돌고 떠날 때(후위).',
+ calls:[['main()','입력 → preorder(\'A\') → inorder(\'A\') → postorder(\'A\')'],['└ preorder(node)','출력 → preorder(왼쪽) → preorder(오른쪽) ↺'],['└ inorder(node)','inorder(왼쪽) → 출력 → inorder(오른쪽) ↺'],['└ postorder(node)','postorder(왼쪽) → postorder(오른쪽) → 출력 ↺']],
+ funcs:[{n:'void preorder(char node)',r:'전위 순회: 나 → 왼쪽 → 오른쪽.',in:'node = 지금 노드 이름 (없으면 \'.\')',out:'없음 (출력)',how:['node == \'.\'이면 없는 자식 → return','cout << node — 도착하자마자 출력','preorder(leftChild[node − \'A\'])','preorder(rightChild[node − \'A\'])'],ex:'A B D C E F G'},
+  {n:'void inorder(char node)',r:'중위 순회: 왼쪽 → 나 → 오른쪽.',in:'node',out:'없음',how:['\'.\'이면 return','inorder(왼쪽 자식)을 끝까지','cout << node','inorder(오른쪽 자식)'],ex:'D B A E C F G'},
+  {n:'void postorder(char node)',r:'후위 순회: 왼쪽 → 오른쪽 → 나.',in:'node',out:'없음',how:['\'.\'이면 return','postorder(왼쪽), postorder(오른쪽)','마지막에 cout << node'],ex:'D B E G F C A'},
+  {n:'int main()',r:'자식 정보를 배열에 저장하고 세 순회를 차례로 부른다.',in:'',out:'',how:['N줄 동안 node, left, right를 읽는다','leftChild[node − \'A\'] = left — 알파벳을 0~25 번호로 바꿔 저장','rightChild도 같은 방법','preorder(\'A\'), inorder(\'A\'), postorder(\'A\') 사이에 줄바꿈'],ex:'B − \'A\' = 1 → leftChild[1] = \'D\''}]},
+
+prim:{easy:'"마을 하나에서 시작해 도로를 하나씩 놓아 가는" 방법이다. 지금 연결된 마을들에서 밖으로 나가는 도로 중 가장 싼 것을 놓는다. 그 도로가 이미 연결된 마을로 가면 놓을 필요가 없으니 버린다. 모든 마을이 연결될 때까지 반복.',
+ calls:[['main()','N, M 입력 → 양방향으로 mArr에 저장 → prim()'],['└ prim()','1번에서 시작, 우선순위 큐로 가장 싼 간선을 꺼내 정점을 하나씩 붙인다']],
+ funcs:[{n:'void prim()',r:'★ 핵심. 1번 정점에서 시작해 MST 비용을 구하고 출력한다.',in:'없음 (전역 mArr, check)',out:'없음 (answer 출력)',how:['check[1] = true — 1번을 트리에 넣는다','1번의 간선을 q.push({−비용, 상대}) — priority_queue는 큰 값부터 나오므로 −를 붙이면 싼 간선이 먼저','while (q가 안 비면): top을 꺼내 cost = −p.first, next = p.second','check[next]면 이미 트리 안 → continue (이 간선을 쓰면 사이클)','아니면 check[next] = true, answer += cost','next의 간선 중 트리 밖으로 가는 것만 q에 넣는다','반복이 끝나면 answer 출력'],ex:'1의 간선 {−5, 2}, {−4, 3} → 4원짜리 1–3이 먼저 나온다'},
+  {n:'int main()',r:'간선을 양방향으로 저장하고 prim()을 부른다.',in:'',out:'',how:['a b c를 M번 읽는다','mArr[a].push_back({b, c}), mArr[b].push_back({a, c}) — 무방향이라 양쪽','prim()'],ex:''}]},
+
+kruskal:{easy:'"가장 싼 도로부터 차례로 놓되, 이미 이어진 두 마을 사이에는 놓지 않는" 방법이다. 두 마을이 이미 이어졌는지는 유니온 파인드(같은 대장 밑인지)로 확인한다. 도로를 마을 수 − 1개 놓으면 끝.',
+ calls:[['main()','입력 → sort(edges) → UnionFind uf(V) → 간선마다 uf.unite → total 출력'],['└ uf.unite(u, v)','루트가 다르면 합치고 true'],['   └ uf.find(x)','루트 찾기 + 경로 압축 ↺']],
+ funcs:[{n:'bool Edge::operator<(const Edge& other)',r:'간선끼리 비교하는 기준: 비용이 작은 쪽이 앞.',in:'other = 비교할 간선',out:'w < other.w',how:['이 함수 덕분에 sort(edges.begin(), edges.end())가 비용 오름차순으로 정렬한다'],ex:''},
+  {n:'int UnionFind::find(int x)',r:'x가 속한 집합의 대표(루트)를 찾는다.',in:'x',out:'루트 번호',how:['parent[x] == x면 x가 루트','아니면 return parent[x] = find(parent[x]) — 루트를 찾아 오면서 parent[x]를 루트로 바로 바꿔 둔다 (경로 압축)'],ex:'parent: 3 → 1 → 1 이면 find(3) = 1, 이후 parent[3] = 1'},
+  {n:'bool UnionFind::unite(int a, int b)',r:'a와 b의 집합을 합친다. 이미 같은 집합이면 false.',in:'a, b',out:'합쳤으면 true',how:['a = find(a), b = find(b) — 각자의 루트','a == b면 이미 연결됨 → false (이 간선은 사이클)','rnk[a] < rnk[b]면 swap — 낮은 트리를 높은 트리 밑에 붙여 트리가 길어지지 않게','parent[b] = a','rnk가 같았으면 rnk[a]++','true'],ex:''},
+  {n:'int main()',r:'간선을 정렬하고 싼 것부터 unite를 시도한다.',in:'',out:'',how:['V, E와 간선 E개를 읽는다','sort(edges)','UnionFind uf(V) — 생성자에서 iota로 parent[i] = i','for e: uf.unite(e.u, e.v)가 true면 total += e.w, picked++','picked == V − 1이면 break','cout << total'],ex:''}]},
+
+uf:{easy:'"반마다 반장이 있는 학교"를 생각하자. 두 학생이 같은 반인지는 각자의 반장을 찾아가 같은 사람인지 보면 된다. 두 반을 합칠 때는 한쪽 반장이 다른 반장 밑으로 들어간다. 반장을 찾아가는 길에 만난 학생들은 "앞으로는 반장한테 바로 가"라고 적어 둔다(경로 압축).',
+ calls:[['main()','parent 초기화 → m번: op 0이면 union_set, op 1이면 find 두 번 비교'],['├ union_set(a, b)','루트끼리 붙이기'],['│  └ find(x)','루트 찾기 ↺'],['└ find(a) == find(b)','YES / NO']],
+ funcs:[{n:'int find(int x)',r:'x의 루트(대표)를 찾고, 찾는 길에 있던 칸들이 루트를 바로 가리키게 만든다.',in:'x',out:'루트',how:['parent[x] == x면 x가 루트 → return x','아니면 return parent[x] = find(parent[x])','재귀가 돌아오면서 경로 위 모든 칸의 parent가 루트로 바뀐다 (경로 압축)'],ex:'7 → 6 → 1 이면 find(7) = 1, 그 뒤 parent[7] = 1'},
+  {n:'void union_set(int a, int b)',r:'a가 속한 집합과 b가 속한 집합을 하나로 합친다.',in:'a, b',out:'없음',how:['a = find(a), b = find(b)','a != b면 parent[b] = a — b의 루트를 a의 루트 밑에','같으면 이미 같은 집합 → 아무것도 안 함'],ex:'union_set(1, 3): 루트 1, 3 → parent[3] = 1'},
+  {n:'int main()',r:'초기화 후 연산을 m개 처리한다.',in:'',out:'',how:['parent[i] = i (0 ~ n) — 모두 혼자','op 0: union_set(a, b)','op 1: find(a) == find(b)면 YES, 아니면 NO'],ex:''}]},
+
+virus:{easy:'"연결된 컴퓨터끼리 같은 팀으로 묶은 뒤, 1번과 같은 팀인 컴퓨터 수 세기"다. 팀 묶기는 유니온 파인드로 한다. 묶음이 다 끝난 뒤 2번부터 n번까지 "너희 팀 대장이 1번 팀 대장과 같니?"라고 물어 센다.',
+ calls:[['main()','parent 초기화 → 연결마다 union_set → i = 2..n 세기 → cnt 출력'],['├ union_set(a, b)','두 묶음 합치기'],['│  └ find(x)','루트 찾기 ↺'],['└ find(i) == find(1)','같은 묶음이면 cnt++']],
+ funcs:[{n:'int find(int x)',r:'x의 루트를 찾는다 (경로 압축 포함).',in:'x',out:'루트',how:['parent[x] == x면 x','아니면 return parent[x] = find(parent[x])'],ex:''},
+  {n:'void union_set(int a, int b)',r:'연결된 두 컴퓨터의 묶음을 합친다.',in:'a, b',out:'없음',how:['a = find(a), b = find(b)','a != b면 parent[b] = a'],ex:'1–2 연결 → parent[2] = 1'},
+  {n:'int main()',r:'모든 연결을 묶은 뒤 1번과 같은 묶음을 센다.',in:'',out:'',how:['parent[i] = i (1 ~ n)','m줄: union_set(a, b)','for i = 2..n: find(i) == find(1)이면 cnt++ (1번 자신은 안 센다)','cout << cnt'],ex:'1, 2, 3, 5, 6이 한 묶음 → 4'}]},
+
+work:{easy:'"요리 순서표"와 같다. 밥이 다 돼야 볶음밥을 볶을 수 있듯, 어떤 작업은 다른 작업이 끝나야 시작한다. 기다릴 게 없는 작업부터 시작하고, 작업 하나가 끝날 때마다 그걸 기다리던 작업들의 "남은 기다림 수"를 하나씩 줄인다. 각 작업이 끝나는 시각 = (기다린 작업 중 가장 늦게 끝난 시각) + 내 시간.',
+ calls:[['main()','함수는 main 하나. 4구간'],['  ① 입력: 간선 x → i, ind[i]++','선행 x가 끝나야 i 시작'],['  ② 초기화','ind 0 → 큐, d[i] = work[i]'],['  ③ n번: 꺼내고 → 후속 y 갱신','ind[y]−−, d[y] = max(d[y], d[x] + work[y]), ind[y] == 0이면 큐 ↺'],['  ④ 답 = max(d[i])','']],
+ funcs:[{n:'① 입력 (for i = 1..n)',r:'작업 i의 시간과 선행 작업을 읽어 그래프를 만든다.',in:'work[i], cnt, 선행 번호 x들',out:'',how:['cin >> work[i] >> cnt','선행 x마다 a[x].push_back(i) — "x가 끝나면 i를 볼 차례"','ind[i] += 1 — i가 기다리는 작업 수'],ex:'작업 5: 시간 1, 선행 2, 4 → a[2], a[4]에 5, ind[5] = 2'},
+  {n:'② 초기화 (for i = 1..n)',r:'바로 시작할 수 있는 작업을 큐에 넣고, d를 자기 시간으로.',in:'',out:'',how:['if (ind[i] == 0) q.push(i)','d[i] = work[i] — 들여쓰기에 속지 말 것! if 밖이라 모든 i에 실행된다'],ex:'ind = [0, 1, 1, 1, 2, 2, 3] → 큐 = [1], d = work'},
+  {n:'③ 처리 (for k < n)',r:'★ 핵심. 끝난 작업 x를 꺼내 후속 작업 y의 정보를 갱신한다.',in:'',out:'',how:['x = q.front(); q.pop() — x의 끝나는 시각 d[x] 확정','for y in a[x]: ind[y] −= 1 (기다림 하나 끝)','d[y] < d[x] + work[y]면 d[y] = d[x] + work[y] — x가 끝난 뒤 시작하면 더 늦게 끝남','ind[y] == 0이면 q.push(y) — 기다림이 다 끝남','DAG라서 정확히 n번 꺼낸다'],ex:'x = 4 (d 11), y = 6: d[6] = max(6 + 8, 11 + 8) = 19'},
+  {n:'④ 답',r:'모든 작업이 끝나는 시각 = d의 최댓값.',in:'',out:'',how:['for i: ans = max(ans, d[i])','cout << ans'],ex:'23'}]},
+
+line:{easy:'"앞사람이 다 나간 사람부터 줄 서기"다. 각 학생이 "내 앞에 서야 할 사람이 몇 명 남았나"(진입 차수)를 세어 두고, 0인 학생부터 줄에 세운다. 누가 줄에 서면 그 사람 뒤에 서야 했던 학생들의 숫자를 하나씩 줄인다.',
+ calls:[['main()','함수는 main 하나'],['  ① 입력','a[x].push_back(y), ind[y]++'],['  ② ind 0 → 큐',''],['  ③ n번: 꺼내 출력 → 후속 ind−−','0이 되면 큐 ↺']],
+ funcs:[{n:'① 입력 (for i < m)',r:'"x가 y보다 앞" 정보를 그래프로.',in:'x y',out:'',how:['a[x].push_back(y) — x 다음에 볼 학생 y','ind[y] += 1 — y 앞에 서야 할 사람 수'],ex:'5 2 → a[5] = {2}, ind[2] = 1'},
+  {n:'② 큐 초기화',r:'앞에 설 사람이 없는 학생부터 큐에.',in:'',out:'',how:['for i = 1..n: ind[i] == 0이면 q.push(i)'],ex:'큐 = [4, 5, 6]'},
+  {n:'③ 줄 세우기 (for k < n)',r:'★ 핵심. 큐 앞 학생을 줄에 세우고 뒷사람들의 숫자를 줄인다.',in:'',out:'',how:['x = q.front(); q.pop(); cout << x','for y in a[x]: ind[y] −= 1','ind[y] == 0이면 q.push(y)'],ex:'4 출력 → ind[1]: 1 → 0 → 1을 큐에'}]},
+
+book:{easy:'줄 세우기와 똑같은데 "할 수 있는 것 중 번호가 가장 작은 문제부터" 푼다. 그래서 그냥 큐 대신, 가장 작은 번호를 바로 꺼내 주는 우선순위 큐를 쓴다. C++ priority_queue는 큰 수부터 나오니까 −번호로 넣어 뒤집는다.',
+ calls:[['main()','함수는 main 하나'],['  ① 입력','a[x].push_back(y), ind[y]++'],['  ② ind 0 → q.push(−i)','−를 붙여 작은 번호가 먼저'],['  ③ n번: x = −q.top() 출력 → 후속 ind−−','0이 되면 q.push(−y) ↺']],
+ funcs:[{n:'① 입력',r:'"x를 y보다 먼저" 정보를 그래프로.',in:'x y',out:'',how:['a[x].push_back(y)','ind[y] += 1'],ex:''},
+  {n:'② 우선순위 큐 초기화',r:'먼저 풀 문제가 없는 번호를 −번호로 넣는다.',in:'',out:'',how:['priority_queue<int> q — 기본은 큰 값이 top','ind[i] == 0이면 q.push(−i) → −1이 −4보다 크므로 1번이 먼저 나온다'],ex:'1, 4, 5, 6 → q 안: −1, −4, −5, −6'},
+  {n:'③ 풀기 (for k < n)',r:'★ 지금 풀 수 있는 것 중 가장 작은 번호를 푼다.',in:'',out:'',how:['x = −q.top(); q.pop() — 다시 −를 붙여 원래 번호로','cout << x','for y in a[x]: ind[y] −= 1, 0이면 q.push(−y)'],ex:'4 1 5 2 6 3'}]},
+
+tm:{easy:'"모든 버스 노선을 훑으며 더 빨리 가는 길이 있으면 고치기"를 n번 반복한다. 도시가 n개면 가장 긴 최단 경로도 버스 n − 1번이면 충분하니, n − 1번 훑으면 다 고쳐진다. 그런데 n번째에도 또 빨라진다면, 돌면 돌수록 시간이 줄어드는 고리(음수 사이클)가 있다는 뜻이다.',
+ calls:[['main()','함수는 main 하나'],['  ① 입력: 간선 목록 a[j] = {from, to, cost}',''],['  ② dist = INF, dist[1] = 0',''],['  ③ for i = 1..n: 모든 간선 완화','n번째에 바뀌면 negative_cycle ↺'],['  ④ 출력','−1 또는 dist[2..n]']],
+ funcs:[{n:'struct Edge { int from, to, cost; }',r:'버스 하나를 출발 · 도착 · 시간으로 묶는다.',in:'',out:'',how:['벨만-포드는 "모든 간선을 차례로 훑기"만 하므로 인접 리스트 대신 간선 목록 vector<Edge> a(m)을 쓴다'],ex:''},
+  {n:'② 초기화',r:'1번 도시만 0, 나머지는 INF.',in:'',out:'',how:['dist[i] = INF (1억)','dist[1] = 0','negative_cycle = false'],ex:''},
+  {n:'③ n번 라운드',r:'★ 핵심. 라운드마다 모든 간선으로 완화를 시도한다.',in:'',out:'',how:['for i = 1..n, for j < m: x = from, y = to, z = cost','dist[x] != INF && dist[y] > dist[x] + z이면 dist[y] = dist[x] + z','dist[x] != INF 조건: 아직 못 가는 도시에서 출발하는 간선은 무시','i == n일 때 갱신이 일어나면 negative_cycle = true'],ex:'라운드 1: 1→2로 dist[2] = 4, 1→3으로 dist[3] = 3'},
+  {n:'④ 출력',r:'음수 사이클이면 −1 하나, 아니면 2~n번 거리.',in:'',out:'',how:['negative_cycle면 −1','아니면 i = 2..n: dist[i] == INF면 −1, 아니면 dist[i]'],ex:''}]},
+
+worm:{easy:'타임머신과 같은 벨만-포드인데, "출발점"이 정해져 있지 않다. 그래서 모든 지점의 dist를 0으로 두고 시작한다(모든 곳에서 동시에 출발하는 셈). 라운드에서 아무것도 안 바뀌면 더 돌 필요가 없어 일찍 끝내고, N번째 라운드에서도 바뀌면 과거로 돌아갈 수 있다(YES).',
+ calls:[['main()','TC번 반복'],['  ① 간선 목록 만들기','도로는 양쪽, 웜홀은 한쪽에 −T'],['  ② dist 전부 0',''],['  ③ for i = 1..N: 모든 간선 완화','안 바뀌면 break, N번째에 바뀌면 negativeCycle ↺'],['  ④ YES / NO','']],
+ funcs:[{n:'① 간선 목록 만들기',r:'도로와 웜홀을 하나의 간선 목록에 넣는다.',in:'S E T',out:'',how:['도로: edges.push_back({S, E, T}), edges.push_back({E, S, T}) — 양방향','웜홀: edges.push_back({S, E, −T}) — 한 방향, 시간을 되돌리니 음수'],ex:''},
+  {n:'② dist(N + 1, 0)',r:'모든 지점에서 출발할 수 있게 전부 0.',in:'',out:'',how:['INF로 두면 출발점에서 닿지 않는 사이클을 놓친다','0으로 두면 음수 사이클이 어디에 있든 값이 줄어들어 발견된다'],ex:''},
+  {n:'③ 라운드',r:'★ 모든 간선 완화를 최대 N번.',in:'',out:'',how:['updated = false','for e: dist[e.to] > dist[e.from] + e.cost면 갱신, updated = true','i == N에서 갱신되면 negativeCycle = true','!updated면 break — 더 돌아도 같다'],ex:''},
+  {n:'④ 출력',r:'negativeCycle ? "YES" : "NO"',in:'',out:'',how:['테스트 케이스마다 한 줄'],ex:''}]}
+};
+Object.keys(GUIDE_X).forEach(k=>{if(GUIDE[k])Object.assign(GUIDE[k],GUIDE_X[k])});

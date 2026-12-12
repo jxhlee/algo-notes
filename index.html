@@ -17,7 +17,7 @@
    LAYOUT laptop: collapsible sidebar + main worksheet; phone: top bar with drawer, stacked content
    MOTION eased (cubic-bezier(.2,.7,.2,1)) 250–350ms for folds, page fades, graph camera; physics for graph nodes */
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#07090f);--ink:light-dark(#0b1020,#e9ecf3);--mute:light-dark(#566078,#9aa4b8);--line:light-dark(#e2e6ee,#1b2234);--line2:light-dark(#c2c9d6,#323c55);
+--bg:light-dark(#ffffff,#07090f);--ink:light-dark(#0b1020,#e9ecf3);--mute:light-dark(#4d566c,#b0b9cb);--line:light-dark(#dfe3ec,#252e45);--line2:light-dark(#c2c9d6,#323c55);
 --soft:light-dark(#f4f6fa,#0e1320);--navy:light-dark(#1b3270,#2d4ba3);--field:light-dark(#0f1e45,#0b1430);--onfield:#f2f5fc;--fieldmute:#aab6d4;
 --mint:light-dark(#dfe7fa,#1a2d5e);--onmint:var(--ink);--hot:light-dark(#2547b0,#9db4ff);--bad:light-dark(#c42b2b,#ff8a8a);--hi:light-dark(#e9eefb,#121f42);
 --side:light-dark(#0e1a3a,#0a1024);--sidetx:#cdd5ea;--sidemu:#8794b4;
@@ -27,7 +27,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:64px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--fb);overflow-x:clip;-webkit-text-size-adjust:100%;transition:background .3s,color .3s}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.75 var(--fb);word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip;-webkit-text-size-adjust:100%;transition:background .3s,color .3s}
 body.noscroll{overflow:hidden}
 a{color:inherit}
 h1,h2,h3{font-family:var(--fd);letter-spacing:-.02em;line-height:1.1;margin:0}
@@ -516,6 +516,15 @@ input.pin.ok{background:var(--mint)}input.pin.no{background:color-mix(in srgb,va
 .ovf .mg{grid-template-columns:repeat(var(--c),30px);gap:3px}.ovf .mgc b{font-size:13px}.ovf .mgc em,.ovf .mg-key,.ovf .mu-key{display:none}
 .ovf .mu{padding:6px 4px;gap:1px}.ovf .mc{width:24px;height:24px;font-size:14px}.ovf .mu-cells{grid-template-columns:repeat(var(--c),24px);gap:3px}.ovf .mu-r{padding:1px 6px;grid-template-columns:4.4em auto 1.2em}.ovf .mu-line{width:calc(var(--c) * 27px - 3px)}
 @media(max-width:700px){.sio{grid-template-columns:minmax(0,1fr)}.sample,.funcs{padding:4px 12px 8px}.mc{width:28px;height:32px;font-size:16px}.mu-cells{grid-template-columns:repeat(var(--c),28px)}.mu-r{grid-template-columns:3.8em auto 1.2em;gap:6px}.mu-line{width:calc(var(--c) * 32px - 4px)}.calls>div{grid-template-columns:minmax(0,1fr)}}
+/* 가독성 */
+.sfig:has(.mgw,.mu){height:auto;min-height:0;overflow:visible}.sfig:has(.mgw,.mu)>*{position:static}
+.fig:has(>.mgw),.fig:has(>.mu){min-height:0}
+li{margin:4px 0}.keys li,.traps li,.story ol li{line-height:1.75;margin:6px 0}
+.st-text{line-height:1.85}.fold-in p,.fold-in li{line-height:1.75}
+.fc-what{line-height:1.6}.fc-why{line-height:1.6}
+.mg-key,.mu-key{row-gap:8px;line-height:1.4}
+.sio-g span{line-height:1.6}
+code,pre{word-break:normal;overflow-wrap:normal}
 @media(max-width:1100px){.run{grid-template-columns:minmax(0,1fr)}.rright{position:static}}
 @media(max-width:600px){.arow{grid-template-columns:minmax(0,1fr);gap:4px}.ac{min-width:38px}.ac b{font-size:14px}}
 @media(max-width:1100px){.sgrid,.trace,.cgrid,.tgrid{grid-template-columns:minmax(0,1fr)}.vis,.scode,.cside{position:static;max-height:none}.sc{max-height:420px}.mapgrid{grid-template-columns:minmax(0,1fr)}}
