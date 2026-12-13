@@ -10,7 +10,7 @@ const CHAPTERS=[
  {id:'dag',name:'DAG · 위상 정렬',probs:['work','line','book'],extra:'topo',star:'work'},
  {id:'dij',name:'다익스트라 · 벨만-포드',probs:['minc1','tm','worm']},
  {id:'bt',name:'백트래킹',probs:['nm1','nqueen']},
- {id:'lgy',name:'이가연 선생님',probs:['mushi','maze','domino']}
+ {id:'lgy',name:'이가연 선생님',probs:['mushi','maze','domino'],extra:'bigo'}
 ];
 
 const GRAPHS={

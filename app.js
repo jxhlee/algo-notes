@@ -13,7 +13,7 @@ const prog=id=>store.p[id]||(store.p[id]={tr:0,ck:[]});
 /* ── 순서 ── */
 const SEQ=[];CHAPTERS.forEach(c=>{c.probs.forEach(p=>SEQ.push(p));if(c.extra)SEQ.push(c.extra)});
 const chOf=id=>CHAPTERS.find(c=>c.probs.includes(id)||c.extra===id);
-const EXTRA={mst:'Prim vs Kruskal 개념',topo:'작업 순서 집중 (위상 정렬)'};
+const EXTRA={mst:'Prim vs Kruskal 개념',topo:'작업 순서 집중 (위상 정렬)',bigo:'시간복잡도 (알고리즘 분석)'};
 const titleOf=id=>EXTRA[id]||P[id].title;
 const isStar=id=>CHAPTERS.some(c=>c.star===id);
 
@@ -704,10 +704,99 @@ function topoQuiz(pb){const Q=[['ind[i]가 뜻하는 것은?',['i가 아직 기�
   $$('.opt',pb).forEach(b=>b.onclick=()=>{ans[+b.dataset.q]=+b.dataset.o;draw()});$('#qr',pb).onclick=()=>{ans=ans.map(()=>-1);draw()}};draw()}
 
 
+/* ── 시간복잡도 (이가연 선생님 · algorithm measurement) ── 데이터·채점: bigo.js */
+const BT=['개념 정리','단계 수 표','연산 · 증가율 표','Big-O 판정 표','확인 퀴즈'];
+const boPretty=s=>String(s).replace(/\^2/g,'²').replace(/\^3/g,'³').replace(/\^n/g,'ⁿ').replace(/\*/g,'·').replace(/logn/g,'log n').replace(/nlog/g,'n log');
+const boMark=(inp,g)=>{inp.classList.remove('ok','no','shown');inp.classList.add(g?'ok':'no');return g};
+const boIn=(cls,attrs,w)=>`<input class="cell ${cls}" ${attrs} autocomplete="off" spellcheck="false" style="width:${w||8}ch">`;
+function boKeys(host){$$('input.cell',host).forEach(inp=>{inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const all=$$('input.cell',host);const k=all.indexOf(inp);if(all[k+1])all[k+1].focus()}});inp.addEventListener('input',()=>inp.classList.remove('ok','no','shown'))})}
+function bigoPage(tab){const k=SEQ.indexOf('bigo');
+ shell(`<header class="phead band"><div class="ptop">${jump()}<a class="home" href="#home">← 개념 지도</a></div><p class="crumb">이가연 선생님 · 알고리즘 분석</p><h1>시간복잡도</h1><p class="algo">Big-O 표기법 · 단계 수 표(s/e × 빈도) · 최선·평균·최악 · 공간 복잡도</p>
+ <nav class="steps five" aria-label="학습 단계">${BT.map((t,i)=>`<a href="#bigo-${i+1}" class="${i+1===tab?'on':''}" aria-current="${i+1===tab?'step':'false'}"><b>${i+1}</b>${t}</a>`).join('')}</nav></header><section class="pbody" id="pb"></section>
+ <footer class="pnav">${tab>1?`<a class="btn" href="#bigo-${tab-1}">← ${BT[tab-2]}</a>`:k>0?`<a class="btn" href="#${SEQ[k-1]}">← ${esc(titleOf(SEQ[k-1]))}</a>`:'<span></span>'}${tab<BT.length?`<a class="btn pri" href="#bigo-${tab+1}">다음: ${BT[tab]} →</a>`:SEQ[k+1]?`<a class="btn pri" href="#${SEQ[k+1]}">다음: ${esc(titleOf(SEQ[k+1]))} →</a>`:'<a class="btn pri" href="#home">개념 지도로 →</a>'}</footer>`,'시간복잡도');
+ const pb=$('#pb');[boConcept,boSteps,boGrowth,boJudge,boQuiz][tab-1](pb)}
+
+function boConcept(pb){
+ pb.innerHTML=`${BIGO.CONCEPT.map((c,i)=>fold(c[0],c[1],{cls:'bo-sec',open:i<4})).join('')}${fold('증가율 한눈에 (n = 1 … 16)','<div class="fig bo-chart" id="gc"></div><p class="note">세로축은 64에서 자른다. 2ⁿ은 n = 6, n²은 n = 8 에서 벌써 64가 된다. n log n 은 n = 16 에서 64, n 은 16, log n 은 4.</p>',{cls:'bo-sec'})}`;
+ const el=$('#gc',pb);fig(el,()=>{const W=el.clientWidth||560,H=Math.min(340,Math.max(240,W*.55)),L=40,R=74,T=14,Bm=30,X=n=>L+(n-1)/15*(W-L-R),Y=v=>T+(1-Math.min(v,64)/64)*(H-T-Bm);
+  const F=[['log n',n=>Math.log2(n),'c1'],['n',n=>n,'c2'],['n log n',n=>n*Math.log2(n),'c3'],['n²',n=>n*n,'c4'],['2ⁿ',n=>2**n,'c5'],['1',n=>1,'c6']];
+  let s='';[0,16,32,48,64].forEach(v=>s+=`<line class="bo-grid" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="bo-ax" x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`);
+  [1,4,8,12,16].forEach(n=>s+=`<text class="bo-ax" x="${X(n)}" y="${H-10}" text-anchor="middle">${n}</text>`);
+  F.forEach(([lab,f,c])=>{const pts=[];let last=null;for(let n=1;n<=16;n+=.1){const v=f(n);pts.push(`${X(n).toFixed(1)},${Y(v).toFixed(1)}`);if(v>64){last=[X(n),Y(64)];break}last=[X(n),Y(v)]}
+   s+=`<polyline class="bo-ln ${c}" points="${pts.join(' ')}"/><text class="bo-lb ${c}" x="${(last[0]+6).toFixed(1)}" y="${(last[1]+(lab==='2ⁿ'?10:lab==='n²'?10:4)).toFixed(1)}">${lab}</text>`});
+  setSVG(el,`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="증가율 비교 그래프">${s}</svg>`)})}
+
+function boSteps(pb){let ti=0;const typed={};
+ function build(){const t=BIGO.TABLES[ti],st=typed[ti]||(typed[ti]={}),sh=t.show||{};
+  const ans=(i,c)=>{const r=t.rows[i];const key=(c===2?'f':'t')+i;return c===1?String(r[1]):sh[key]||boPretty(r[c])};
+  const dflt={};t.vars.forEach(v=>dflt[v]=v==='n'?(t.id==='half'?8:4):3);
+  pb.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">각 문장의 <b>s/e</b>(한 번 실행할 때 단계 수)와 <b>빈도</b>(실행 횟수)를 적고, <b>총 단계 = s/e × 빈도</b>를 채운 뒤 모두 더해 <b>Total</b>과 <b>Big-O</b>를 적는다. 식은 <code>n+1</code>, <code>1+n</code>, <code>n(n+1)</code>, <code>n^2+n</code>, <code>rows*cols</code>, <code>log n</code>처럼 아무 꼴로 적어도 같은 식이면 정답.</p>`,{cls:'mini'})}
+  <div class="chips scroll">${BIGO.TABLES.map((x,i)=>`<button class="chip${i===ti?' on':''}" data-k="${i}"><b>${i+1}</b> ${esc(x.title)}</button>`).join('')}</div>
+  <p class="note">${esc(t.src)}</p>
+  <div class="tools"><button class="btn pri" id="ck">채점</button><button class="btn" id="sh">정답 보기</button><button class="btn" id="rs">비우기</button>
+   <span class="bo-run">직접 세어 보기: ${t.vars.map(v=>`<label class="ctl">${v} <input type="number" class="bo-v" data-v="${v}" min="${t.id==='half'?1:0}" max="${t.id==='half'?1024:12}" value="${dflt[v]}"></label>`).join('')}<button class="btn" id="rn">실행해서 세기</button></span></div>
+  <p class="score" id="sc" aria-live="polite">칸을 채우고 채점. Enter = 다음 칸.</p>
+  <div class="scroll tw"><table class="tt bo-st"><thead><tr><th>문장</th><th>s/e</th><th>빈도</th><th>총 단계</th><th class="bo-real" id="rh">실제 횟수</th></tr></thead><tbody>
+  ${t.rows.map((r,i)=>`<tr><td><code class="bo-code">${hl(r[0])}</code></td>${[1,2,3].map(c=>r[4]?`<td class="bo-fix">0</td>`:`<td>${boIn('bo-s',`data-i="${i}" data-c="${c}" aria-label="${esc(r[0].trim())} ${['','s/e','빈도','총 단계'][c]}"`,c===1?4:Math.max(9,ans(i,c).length+3))}</td>`).join('')}<td class="bo-real" data-real="${i}"></td></tr>`).join('')}
+  <tr class="bo-tot"><td>Total</td><td></td><td></td><td>${boIn('bo-s','data-x="total" aria-label="Total"',Math.max(14,(sh.total||boPretty(t.total)).length+4))}</td><td class="bo-real" data-real="T"></td></tr>
+  <tr class="bo-tot"><td>Big-O</td><td></td><td></td><td><span class="bo-o">O(${boIn('bo-s','data-x="big" aria-label="Big-O"',11)})</span></td><td class="bo-real"></td></tr></tbody></table></div>
+  <div class="bo-why" id="why" hidden><p class="eyebrow">풀이</p><p>${esc(t.note)}</p></div>`;
+  $$('input.bo-s',pb).forEach(inp=>{const key=inp.dataset.x||inp.dataset.i+','+inp.dataset.c;if(st[key])inp.value=st[key];inp.addEventListener('input',()=>st[key]=inp.value)});boKeys(pb);
+  $$('.chips .chip',pb).forEach(b=>b.onclick=()=>{ti=+b.dataset.k;build()});
+  $('#ck',pb).onclick=()=>{let tot=0,g=0,prod=0;$$('input.bo-s',pb).forEach(inp=>{tot++;let ok;
+    if(inp.dataset.x==='total')ok=BIGO.same(inp.value,t.total,t.dom);else if(inp.dataset.x==='big')ok=BIGO.sameO(inp.value,t.big);
+    else{const i=+inp.dataset.i,c=+inp.dataset.c,r=t.rows[i];ok=BIGO.same(inp.value,String(r[c]),t.dom);
+     if(!ok&&c===3){const se=$(`input[data-i="${i}"][data-c="1"]`,pb),fq=$(`input[data-i="${i}"][data-c="2"]`,pb);if(se&&fq&&BIGO.same(inp.value,`(${se.value})*(${fq.value})`,t.dom))prod++}}
+    if(boMark(inp,ok))g++});
+   $('#sc',pb).innerHTML=`${g} / ${tot} 칸 정답${g===tot?' — 전부 맞았다!':''}${prod?` <span class="bad">· 총 단계 ${prod}칸은 내 s/e × 빈도와는 맞는데, s/e나 빈도가 틀렸다.</span>`:''}`;
+   if(g===tot)$('#why',pb).hidden=false};
+  $('#sh',pb).onclick=()=>{$$('input.bo-s',pb).forEach(inp=>{inp.value=inp.dataset.x==='total'?(sh.total||boPretty(t.total)):inp.dataset.x==='big'?(sh.big||boPretty(t.big)):ans(+inp.dataset.i,+inp.dataset.c);inp.className=inp.className.replace(/\b(ok|no)\b/g,'')+' shown'});$('#why',pb).hidden=false;$('#sc',pb).textContent='정답을 채웠다. "비우기"로 다시 풀 수 있다.'};
+  $('#rs',pb).onclick=()=>{typed[ti]={};build()};
+  $('#rn',pb).onclick=()=>{const v={};let bad='';$$('.bo-v',pb).forEach(i=>{let x=Math.round(+i.value||0);x=Math.max(+i.min,Math.min(+i.max,x));if(t.id==='half'&&(x&(x-1)))bad='n은 2의 거듭제곱(1, 2, 4, 8 …)만 넣는다. ';i.value=x;v[i.dataset.v]=x});
+   if(bad){$('#sc',pb).textContent=bad;return}
+   const c=t.count(v),T=t.rows.reduce((s,r,i)=>s+(+r[1])*c[i],0);$('#rh',pb).textContent=`실제 (${t.vars.map(x=>x+' = '+v[x]).join(', ')})`;
+   $$('[data-real]',pb).forEach(td=>{const i=td.dataset.real;td.textContent=i==='T'?`${T} 단계`:t.rows[+i][4]||t.rows[+i][1]==='0'?'—':`${c[+i]}번`});pb.querySelector('.bo-st').classList.add('bo-on');
+   $('#sc',pb).textContent=`${t.vars.map(x=>x+' = '+v[x]).join(', ')} 로 코드를 실제로 돌려 센 횟수를 오른쪽 열에 적었다. 내 빈도 식에 이 값을 넣어 같은지 확인해 보자.`}}
+ build()}
+
+function boGrowth(pb){const O=BIGO.OPS,G=BIGO.GROWTH,S=BIGO.SEQS;const num=s=>String(s).replace(/[,\s]/g,'');
+ pb.innerHTML=`${fold('① 연산 횟수 표 (슬라이드 13)',`<p class="lead">양의 정수 n을 n번 더하는 세 알고리즘. <b>반복문 제어는 빼고</b>, 덧셈과 곱셈은 같은 비용으로 본다. 없는 연산은 0.</p>
+  <div class="bo-algs">${O.algs.map(a=>`<div><p class="eyebrow">${a[0]}</p><pre class="bo-pre">${esc(a[1])}</pre></div>`).join('')}</div>
+  <div class="tools"><button class="btn pri" data-ck="ops">채점</button><button class="btn" data-sh="ops">정답 보기</button><span class="score" id="s-ops"></span></div>
+  <div class="scroll tw"><table class="tt bo-g"><thead><tr><th>연산</th>${O.algs.map(a=>`<th>${a[0]}</th>`).join('')}</tr></thead><tbody>${O.rows.map((r,i)=>`<tr${i===4?' class="bo-tot"':''}><td>${r}</td>${O.algs.map((a,k)=>`<td>${boIn('g-ops',`data-k="${k}" data-i="${i}" aria-label="${a[0]} ${r}"`,7)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}
+ ${fold('② 증가율 표 (슬라이드 21)',`<p class="lead">n이 1, 2, 4, 8, 16, 32일 때 각 함수의 값. log는 밑이 2.</p>
+  <div class="tools"><button class="btn pri" data-ck="gr">채점</button><button class="btn" data-sh="gr">정답 보기</button><span class="score" id="s-gr"></span></div>
+  <div class="scroll tw"><table class="tt bo-g"><thead><tr><th>T.C. \\ n</th>${G.ns.map(n=>`<th>${n}</th>`).join('')}</tr></thead><tbody>${G.rows.map(([lab,vals],i)=>`<tr><td>${lab}</td>${vals.map((v,j)=>G.fixed[i+','+j]?`<td class="bo-fix">${G.fixed[i+','+j]}</td>`:`<td>${boIn('g-gr',`data-i="${i}" data-j="${j}" aria-label="${lab}, n = ${G.ns[j]}"`,Math.max(4,v.length+2))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${esc(G.note)}</p>`)}
+ ${fold('③ 최선 · 평균 · 최악 — 순차 탐색 (슬라이드 27)',`<p class="lead">앞에서부터 하나씩 비교한다. 위치는 0부터 센 인덱스.</p>
+  <div class="tools"><button class="btn pri" data-ck="sq">채점</button><button class="btn" data-sh="sq">정답 보기</button><span class="score" id="s-sq"></span></div>
+  <div class="scroll tw"><table class="tt bo-g"><thead><tr><th>배열</th><th>찾는 값</th><th>위치</th><th>비교 횟수</th></tr></thead><tbody>${S.rows.map(([a,x],i)=>`<tr><td><code>${a.join(' ')}</code></td><td>${x}</td><td>${boIn('g-sq',`data-i="${i}" data-c="0" aria-label="${x}의 위치"`,4)}</td><td>${boIn('g-sq',`data-i="${i}" data-c="1" aria-label="${x}의 비교 횟수"`,4)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll tw"><table class="tt bo-g"><tbody>${S.sum.map(([l,v],i)=>`<tr><td>${esc(l)}</td><td>${i>=3?`<span class="bo-o">O(${boIn('g-sq',`data-s="${i}" aria-label="${esc(l)}"`,6)})</span>`:boIn('g-sq',`data-s="${i}" aria-label="${esc(l)}"`,6)}</td></tr>`).join('')}</tbody></table></div>`)}`;
+ boKeys(pb);
+ const seqAns=S.rows.map(([a,x])=>{let c=0;for(let i=0;i<a.length;i++){c++;if(a[i]===x)return[i,c]}return[-1,c]});
+ const ANS={ops:i=>O.ans[+i.dataset.k][+i.dataset.i],gr:i=>G.rows[+i.dataset.i][1][+i.dataset.j],sq:i=>i.dataset.s!=null?S.sum[+i.dataset.s][1]:String(seqAns[+i.dataset.i][+i.dataset.c])};
+ const SHOW={ops:i=>O.show[+i.dataset.k][+i.dataset.i],gr:ANS.gr,sq:i=>i.dataset.s>=3?BIGO.GSHOW[ANS.sq(i)]:ANS.sq(i)};
+ const GOOD={ops:(i,a)=>BIGO.same(i.value,a,O.dom),gr:(i,a)=>!!num(i.value)&&num(i.value)===a,sq:(i,a)=>i.dataset.s>=3?BIGO.sameO(i.value,a):!!num(i.value)&&+num(i.value)===+a};
+ $$('[data-ck]',pb).forEach(b=>b.onclick=()=>{const k=b.dataset.ck,ins=$$('input.g-'+k,pb);let g=0;ins.forEach(i=>{if(boMark(i,GOOD[k](i,ANS[k](i))))g++});$('#s-'+k,pb).textContent=`${g} / ${ins.length} 칸 정답${g===ins.length?' — 전부 맞았다!':''}`});
+ $$('[data-sh]',pb).forEach(b=>b.onclick=()=>{const k=b.dataset.sh;$$('input.g-'+k,pb).forEach(i=>{i.value=SHOW[k](i);i.classList.remove('ok','no');i.classList.add('shown')});$('#s-'+k,pb).textContent='정답을 채웠다.'})}
+
+function boJudge(pb){const J=BIGO.JUDGE;
+ pb.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">최고차항만 남기고 계수를 버려 <b>O( )</b> 안을 채운다. <code>n^2</code>, <code>n²</code>, <code>n log n</code>, <code>2^n</code>, <code>n!</code>, <code>1</code> 처럼 적는다. 채점하면 그 답을 보증하는 <b>c와 n₀</b>(n ≥ n₀ 이면 f(n) ≤ c·g(n))가 나온다.</p>`,{cls:'mini'})}
+ <div class="tools"><button class="btn pri" id="ck">채점</button><button class="btn" id="sh">정답 보기</button><button class="btn" id="rs">비우기</button></div><p class="score" id="sc" aria-live="polite"></p>
+ <div class="scroll tw"><table class="tt bo-j"><thead><tr><th>f(n)</th><th>Big-O</th><th>근거 (n ≥ n₀ 이면 f(n) ≤ c·g(n))</th><th>출처</th></tr></thead><tbody>${J.map(([f,g,c,n0,src],i)=>`<tr><td>${f}</td><td><span class="bo-o">O(${boIn('bo-j',`data-i="${i}" aria-label="${f}의 Big-O"`,10)})</span></td><td class="bo-pf" data-pf="${i}"></td><td>${/^\d/.test(src)?'슬라이드 '+src:src}</td></tr>`).join('')}</tbody></table></div>`;
+ boKeys(pb);const pf=i=>{const[f,g,c,n0]=J[i];$(`[data-pf="${i}"]`,pb).textContent=`c = ${c}, n₀ = ${n0}: ${f} ≤ ${c}·${BIGO.GSHOW[g]}`};
+ $('#ck',pb).onclick=()=>{let g=0;$$('input.bo-j',pb).forEach(inp=>{const i=+inp.dataset.i;if(boMark(inp,BIGO.sameO(inp.value,J[i][1]))){g++;pf(i)}});$('#sc',pb).textContent=`${g} / ${J.length} 정답${g===J.length?' — 전부 맞았다!':' · 틀린 칸은 최고차항을 다시 보자 (계수·상수항은 버린다).'}`};
+ $('#sh',pb).onclick=()=>{$$('input.bo-j',pb).forEach(inp=>{const i=+inp.dataset.i;inp.value=BIGO.GSHOW[J[i][1]];inp.classList.remove('ok','no');inp.classList.add('shown');pf(i)});$('#sc',pb).textContent='정답을 채웠다.'};
+ $('#rs',pb).onclick=()=>boJudge(pb)}
+
+function boQuiz(pb){const Q=BIGO.QUIZ;let ans=Array(Q.length).fill(-1);const draw=()=>{const sc=ans.filter((a,i)=>a===Q[i][2]).length,dn=ans.filter(a=>a>=0).length;
+  pb.innerHTML=`<p class="score">${dn} / ${Q.length} 문항 · ${sc}개 정답</p><ol class="quiz">${Q.map((q,i)=>`<li><p>${esc(q[0])}</p><div class="opts">${q[1].map((_,jj)=>(jj+i)%q[1].length).map(j=>[q[1][j],j]).map(([o,j])=>`<button class="opt${ans[i]===j?(j===q[2]?' ok':' no'):''}${ans[i]>=0&&j===q[2]?' ok':''}" data-q="${i}" data-o="${j}">${esc(o)}</button>`).join('')}</div>${ans[i]>=0?`<p class="expl ${ans[i]===q[2]?'ok':'no'}">${ans[i]===q[2]?'정답.':'오답.'} ${esc(q[3])}</p>`:''}</li>`).join('')}</ol><button class="btn" id="qr">다시 풀기</button>`;
+  $$('.opt',pb).forEach(b=>b.onclick=()=>{ans[+b.dataset.q]=+b.dataset.o;draw()});$('#qr',pb).onclick=()=>{ans=ans.map(()=>-1);draw()}};draw()}
+
 /* ── 라우터 ── */
 function route(){cleanup();const h=location.hash.slice(1)||'home';let m;
  if(h==='overview')overview();
  else if((m=h.match(/^mst(?:-(\d))?$/)))mst(Math.min(5,+(m[1]||1)));
+ else if((m=h.match(/^bigo(?:-(\d))?$/)))bigoPage(Math.min(5,Math.max(1,+(m[1]||1))));
  else if((m=h.match(/^topo(?:-(\d))?$/)))topoPage(Math.min(4,Math.max(1,+(m[1]||1))));
  else if((m=h.match(/^([a-z0-9]+?)(?:-(\d))?$/))&&P[m[1]])prob(m[1],Math.min(5,Math.max(1,+(m[2]||1))));
  else home();

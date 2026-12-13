@@ -577,6 +577,32 @@ code,pre{word-break:normal;overflow-wrap:normal}
  .fg-legend{font-size:11px;gap:2px 8px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* 시간복잡도 */
+.bo-st td,.bo-g td,.bo-j td{cursor:default;vertical-align:middle}
+.bo-st th:not(:first-child),.bo-st td:not(:first-child){text-align:center}
+.bo-code{font:14px/1.5 var(--fm);white-space:pre-wrap;background:none;display:block;padding-left:2ch;text-indent:-2ch}
+.bo-st td:first-child{white-space:normal;min-width:30ch;max-width:46ch}
+input.cell.bo-s,input.cell.g-ops,input.cell.g-gr,input.cell.g-sq,input.cell.bo-j{max-width:none}
+.bo-fix{color:var(--mute);text-align:center}
+.bo-tot td{border-top:1.5px solid var(--ink);font-weight:700;font-family:var(--fb)}
+.bo-o{display:inline-flex;align-items:center;gap:2px;font:600 15px var(--fm)}
+.bo-real{display:none;color:var(--hot);font-weight:600;text-align:center}.bo-st.bo-on .bo-real{display:table-cell}
+.bo-run{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.bo-v{width:6ch;min-height:34px;font:15px var(--fm);border:1.5px solid var(--line2);border-radius:6px;padding:2px 6px;background:var(--bg)}
+.bo-why{margin-top:14px;padding:12px 16px;border-left:3px solid var(--hot);background:var(--soft);border-radius:0 10px 10px 0;max-width:80ch}
+.bo-algs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.bo-pre{font:14px/1.55 var(--fm);background:var(--soft);border-radius:8px;padding:10px 12px;margin:4px 0 0;white-space:pre;overflow-x:auto}
+.bo-g th,.bo-g td{text-align:center}.bo-g td:first-child{text-align:left;font-weight:600}
+.bo-j td{text-align:left}.bo-pf{font-size:14px;color:var(--hot);white-space:normal;min-width:16ch}
+.bo-sec ul{padding-left:22px;margin:8px 0}.bo-sec li{margin:4px 0}.bo-sec p{margin:8px 0;max-width:80ch}.bo-sec code{font:14px var(--fm);background:var(--soft);border-radius:5px;padding:1px 5px}
+.bo-def{padding:10px 14px;background:var(--hi);border-radius:10px}
+.bo-mini{width:auto;margin:8px 0}.bo-mini td,.bo-mini th{text-align:left;cursor:default}
+.bo-chart{height:auto;min-height:240px}
+.bo-grid{stroke:var(--line);stroke-width:1}.bo-ax{font:12px var(--fm);fill:var(--mute)}
+.bo-ln{fill:none;stroke-width:2.4}.bo-lb{font:600 13px var(--fm)}
+.bo-ln.c1{stroke:#2f9e6e}.bo-lb.c1{fill:#2f9e6e}.bo-ln.c2{stroke:#3366d6}.bo-lb.c2{fill:#3366d6}.bo-ln.c3{stroke:#8a4fd1}.bo-lb.c3{fill:#8a4fd1}
+.bo-ln.c4{stroke:#d97a1e}.bo-lb.c4{fill:#d97a1e}.bo-ln.c5{stroke:#d13b3b}.bo-lb.c5{fill:#d13b3b}.bo-ln.c6{stroke:var(--mute)}.bo-lb.c6{fill:var(--mute)}
+@media (max-width:640px){.bo-run{margin-left:0}.bo-code{font-size:13px}}
 </style>
 <style>html.locked body>*:not(#gate){display:none!important}
 #gate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#07090f);padding:20px}
@@ -597,13 +623,14 @@ else{e.textContent='비밀번호가 틀렸어요';g.classList.remove('shake');vo
 </head>
 <body>
 <div id="app"><p style="padding:24px">불러오는 중…</p></div>
-<script src="data.js?v=20261213i"></script>
-<script src="sim.js?v=20261213i"></script>
-<script src="guide.js?v=20261213i"></script>
-<script src="lgy.js?v=20261213i"></script>
-<script src="graph.js?v=20261213i"></script>
-<script src="walk.js?v=20261213i"></script>
-<script src="sample.js?v=20261213i"></script>
-<script src="app.js?v=20261213i"></script>
+<script src="data.js?v=20261213j"></script>
+<script src="sim.js?v=20261213j"></script>
+<script src="guide.js?v=20261213j"></script>
+<script src="lgy.js?v=20261213j"></script>
+<script src="graph.js?v=20261213j"></script>
+<script src="walk.js?v=20261213j"></script>
+<script src="sample.js?v=20261213j"></script>
+<script src="bigo.js?v=20261213j"></script>
+<script src="app.js?v=20261213j"></script>
 </body>
 </html>
