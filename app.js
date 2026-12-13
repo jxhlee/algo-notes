@@ -199,13 +199,20 @@ function gridView(host,p,id){let rev=false;const sim=SIMS[p.sim.t](p.sim),G=sim.
 /* ── 코드 암기 ── */
 /* 채점: 띄어쓰기 · 줄바꿈 · 주석은 무시하고 코드 내용만 비교 */
 const VAR=String.raw`[A-Za-z_]\w*(?:\[[^\]]*\])*`;
-function normCode(t){return t.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'').replace(/\s+/g,'').replace(/std::/g,'')
- .replace(new RegExp('(\\+\\+|--)('+VAR+')','g'),'$2$1').replace(new RegExp('('+VAR+')\\+=1(?=[;),])','g'),'$1++').replace(new RegExp('('+VAR+')-=1(?=[;),])','g'),'$1--')
- .replace(/;+/g,';')}
+function normCode(t){const V='('+VAR+')';return t
+ .replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'')          // 주석
+ .replace(/'(\\?.)'/g,'"$1"')                                       // 'a' == "a"
+ .replace(/\s+/g,'').replace(/std::/g,'')                          // 띄어쓰기 · 줄바꿈 · std::
+ .replace(/<<endl/g,'<<"\\n"')                                      // endl == "\n"
+ .replace(/[{}]/g,'')                                               // 중괄호 있든 없든
+ .replace(new RegExp(V+'=\\1([-+*/])','g'),'$1$2=')                 // x = x + y  ==  x += y
+ .replace(new RegExp('(\\+\\+|--)'+V,'g'),'$2$1')                   // ++x == x++
+ .replace(new RegExp(V+'\\+=1(?=[;),])','g'),'$1++').replace(new RegExp(V+'-=1(?=[;),])','g'),'$1--')  // x += 1 == x++
+  .replace(/;+/g,';')}
 /* 정답 줄들이 내 답 안에 순서대로 들어 있는지 본다 (줄을 어떻게 나눴는지는 상관없음) */
 function gradeCode(exp,text){const U=normCode(text);let pos=0,extra=false;
- const ok=exp.map(e=>{const n=normCode(e);if(!n)return true;if(U.startsWith(n,pos)){pos+=n.length;return true}const j=U.indexOf(n,pos);if(j>=0){extra=true;pos=j+n.length;return true}return false});
- const all=ok.every(Boolean)&&!extra&&pos===U.length;return{ok,all,g:ok.filter(Boolean).length,extra:extra||pos<U.length}}
+ const ok=exp.map(e=>{const n=normCode(e).replace(/^;+/,'');if(!n)return true;while(U[pos]===';')pos++;if(U.startsWith(n,pos)){pos+=n.length;return true}const j=U.indexOf(n,pos);if(j>=0){extra=true;pos=j+n.length;return true}return false});
+ while(U[pos]===';')pos++;const all=ok.every(Boolean)&&!extra&&pos===U.length;return{ok,all,g:ok.filter(Boolean).length,extra:extra||pos<U.length}}
 
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const OPS=new Set(['==','!=','<=','>=','<','>','+=','-=','++','--','&&','||','=','+','-','*','/','!']);
@@ -280,7 +287,7 @@ function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='rea
    else{miss++;b.classList.add('no');setTimeout(()=>b.classList.remove('no'),450);$('#osc',mb).textContent=`그 줄은 아직 아니다. (틀린 클릭 ${miss})`}}
   draw();$('#or',mb).onclick=()=>{seed++;build()}}
  function write(mb,R){const exp=[];for(let i=R.a;i<=R.b;i++)if(L[i].trim())exp.push(L[i]);
-  mb.innerHTML=`<p class="tip">보지 않고 이 조각을 직접 써 보자. 띄어쓰기 · 줄바꿈 · 주석은 채점에서 무시해요 (i++ / ++i / i+=1도 같게 봐요). Tab = 공백 4칸.</p><textarea id="wt" class="wt" rows="${Math.min(22,exp.length+3)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 입력"></textarea><div class="tools"><button class="btn pri" id="wc">채점</button><button class="btn" id="wh">첫 줄 힌트</button></div><div id="wr" aria-live="polite"></div>`;
+  mb.innerHTML=`<p class="tip">보지 않고 이 조각을 직접 써 보자. 띄어쓰기 · 줄바꿈 · 주석 · 중괄호 유무는 채점에서 무시해요 (i++ / ++i / i+=1, endl / "\n"도 같게 봐요). Tab = 공백 4칸.</p><textarea id="wt" class="wt" rows="${Math.min(22,exp.length+3)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 입력"></textarea><div class="tools"><button class="btn pri" id="wc">채점</button><button class="btn" id="wh">첫 줄 힌트</button></div><div id="wr" aria-live="polite"></div>`;
   const ta=$('#wt',mb);ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart;ta.setRangeText('    ',s,ta.selectionEnd,'end')}});
   $('#wh',mb).onclick=()=>{if(!ta.value.trim())ta.value=exp[0].trim()+'\n'};
   $('#wc',mb).onclick=()=>{const G=gradeCode(exp,ta.value);let out='';
