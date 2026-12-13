@@ -1,5 +1,9 @@
 // 코드 따라 실행: 코드 한 줄(또는 한 묶음)씩 실제 값을 넣어 따라간다.
 // 결과: {vis, steps:[{L:[줄 번호(1부터)], ph, say:[[코드, 값 대입, 참/거짓?]], note, hl, A:[[이름, 시작 인덱스, 값들, {x, y}]], Q:[[이름, 항목들]], V:[[이름, 값]]}]}
+/* 숫자 뒤 조사: 1을 / 2를, 3은 / 4는, 6이 / 9가, 3으로 / 1로 (숫자 끝자리 읽는 소리 기준) */
+const JOSA=t=>typeof t!=='string'?t:t.replace(/(\d)(은|는|이|가|을|를|과|와|으로|로)(?![가-힣])/g,(m,d,j)=>{const b='0136 78'.includes(d)&&d!==' ',r='178'.includes(d);
+ const pair={은:['은','는'],는:['은','는'],이:['이','가'],가:['이','가'],을:['을','를'],를:['을','를'],과:['과','와'],와:['과','와']};
+ if(j==='로'||j==='으로')return d+(b&&!r?'으로':'로');return d+pair[j][b?0:1]});
 const WALK=(()=>{
 const mk=vis=>{const steps=[];return{vis,steps,add(o){steps.push(o)}}};
 const TF=b=>b?'T':'F';
@@ -39,16 +43,16 @@ W.nm=s=>{const n=s.n,m=s.m,vis=Array(n).fill(false),vec=[],out=[],done=[],R=mk(S
  return R};
 
 /* N-Queen */
-W.queen=s=>{const n=s.n,qc=Array(n).fill(-1),R=mk({type:'board',n});let cnt=0,stop=false;
- const st=r=>({A:[['queen_col',0,range(0,n-1).map(i=>i<=r&&qc[i]>=0?String(qc[i]):'·'),{x:r}]],V:[['cnt',String(cnt)]]});
- R.add({L:[45,46],ph:'시작',say:[['nqueen(0)','0행부터 한 행에 하나씩']],note:`${n}×${n} 판에 퀸 ${n}개를 서로 공격 못 하게 놓는다.`,hl:{qc:[]},...st(-1)});
+W.queen=s=>{const n=s.n,qc=Array(n).fill(0),R=mk({type:'board',n});let cnt=0,stop=false;
+ const st=r=>({A:[['queen_col',0,range(0,n-1).map(i=>String(qc[i])),{x:r}]],V:[['cnt',String(cnt)]]});
+ R.add({L:[45,46],ph:'시작',say:[['nqueen(0)','0행부터 한 행에 하나씩']],note:`${n}×${n} 판에 퀸 ${n}개를 서로 공격 못 하게 놓는다. queen_col은 전역 배열이라 처음엔 모두 0이다. promising(row)는 row보다 위쪽 칸만 보므로 아래쪽에 남은 값은 상관없다.`,hl:{qc:[]},...st(-1)});
  (function nq(r){if(stop)return;
   if(r===n){cnt++;stop=true;R.add({L:[23,25],ph:`nqueen(${r})`,say:[['if (row == n)',`${r} == ${n}`,true],['cnt++',`cnt = ${cnt}`]],note:'모든 행에 놓았다 → 해 하나 완성! (실제 코드는 여기서 돌아가 다른 해도 계속 찾는다)',hl:{qc:qc.slice()},...st(n-1)});return}
   for(let c=0;c<n&&!stop;c++){qc[r]=c;let bad=-1;for(let i=0;i<r;i++)if(qc[r]===qc[i]||r-i===Math.abs(qc[r]-qc[i])){bad=i;break}
    const ok=bad<0,why=ok?(r?`위 ${r}개 퀸과 열·대각선이 안 겹침`:'위에 퀸이 없음'):qc[r]===qc[bad]?`${bad}행 퀸과 같은 열 ${c}`:`${bad}행 퀸과 대각선 (|${c}−${qc[bad]}| = ${r}−${bad})`;
    R.add({L:ok?[29,31,33,11,13,18,35]:[29,31,33,11,13,14],ph:`nqueen(${r}) · col = ${c}`,say:[['queen_col[row] = col',`queen_col[${r}] = ${c}`],['promising(row)',why,ok],...(ok?[['nqueen(row + 1)',`nqueen(${r+1}) 호출`]]:[])],note:ok?`(${r}, ${c})에 놓아도 안전 → 다음 행으로.`:`(${r}, ${c})는 공격받는다 → 가지치기, 다음 열을 본다.`,hl:{qc:qc.slice(0,r+1),cur:[r,c],ok},...st(r)});
    if(ok)nq(r+1)}
-  if(!stop&&r>0)R.add({L:[29,37,38],ph:`nqueen(${r}) 끝`,say:[['for (col …) 끝',`${r}행에 놓을 칸이 없다 → return`]],note:`${r}행 어디에도 못 놓는다 → 되돌아가서 ${r-1}행의 퀸을 다음 열로 옮긴다.`,hl:{qc:qc.slice(0,r)},...st(r-1)})})(0);
+  if(!stop&&r>0)R.add({L:[29,37,38],ph:`nqueen(${r}) 끝`,say:[['for (col …) 끝',`${r}행에 놓을 칸이 없다 → return`]],note:`${r}행 어디에도 못 놓는다 → 되돌아가서 ${r-1}행의 퀸을 다음 열로 옮긴다. queen_col[${r}]에는 마지막으로 넣은 ${n-1}이 그대로 남지만, 다음에 이 행에 올 때 덮어쓰므로 지울 필요가 없다.`,hl:{qc:qc.slice(0,r)},...st(r-1)})})(0);
  return R};
 
 /* 트리 순회 */
@@ -77,7 +81,7 @@ W.prim=s=>{const G=GRAPHS[s.g],n=G.n,mArr={},R=mk({type:'graph',g:G});for(let i=
   chk[nx]=true;ans+=cost;tree.push(ek(fr,nx));
   R.add({L:[20,21,23,24,25,26,28],ph:`꺼내기 · 비용 ${cost} → ${nx}`,say:[['p = q.top(); q.pop()',`cost = ${cost}, next = ${nx}`],['if (check[next]) continue',`check[${nx}] = false`,false],['check[next] = true; answer += cost',`answer = ${ans}`]],note:`${fr}–${nx} 간선(비용 ${cost})으로 ${nx}를 트리에 붙인다.`,hl:{...base(),ecur:[ek(fr,nx)],cur:[nx]},...st(nx)});
   const pushed=[];mArr[nx].forEach(([b,c])=>{if(!chk[b]){q.push([-c,b,nx]);pushed.push(`${c}→${b}`)}});
-  R.add({L:[30,31,32],ph:`${nx}의 간선 넣기`,say:[['for (auto p : mArr[next])',`${nx}의 이웃 ${mArr[nx].map(([b])=>b).join(', ')}`],['if (!check[p.first]) q.push(…)',pushed.length?pushed.join(', ')+' 넣음':'트리 밖 이웃이 없다',pushed.length>0]],note:'트리 밖으로 나가는 간선만 후보(점선)에 넣는다.',hl:{...base(),cur:[nx]},...st(nx)})}
+  R.add({L:pushed.length?[30,31,32]:[30,31],ph:`${nx}의 간선 넣기`,say:[['for (auto p : mArr[next])',`${nx}의 이웃 ${mArr[nx].map(([b])=>b).join(', ')}`],['if (!check[p.first]) q.push(…)',pushed.length?pushed.join(', ')+' 넣음':'트리 밖 이웃이 없다',pushed.length>0]],note:'트리 밖으로 나가는 간선만 후보(점선)에 넣는다.',hl:{...base(),cur:[nx]},...st(nx)})}
  R.add({L:[19,37],ph:'출력',say:[['while (!q.empty())','q가 비었다 → 끝'],['cout << answer',String(ans)]],note:`MST 비용 = ${ans}.`,hl:{on:range(1,n),eon:tree.slice()},...st()});
  return R};
 
@@ -121,8 +125,8 @@ W.virus=s=>{const n=s.n,par=range(0,n),find=ufFind(par),R=mk({type:'forest',n});
 /* 위상 정렬 · 작업 */
 W.work=s=>{const n=s.work.length,Wk=[0,...s.work],a={},ind=Array(n+1).fill(0),d=Array(n+1).fill(0),q=[],ord=[],R=mk(SIMS.work(s).vis);for(let i=1;i<=n;i++)a[i]=[];
  const tags=()=>Object.fromEntries(range(1,n).map(i=>[i,`ind ${ind[i]} · d ${d[i]}`]));
- const st=(x,y)=>({A:[['work',1,Wk.slice(1).map(String),{x,y}],['ind',1,ind.slice(1).map(String),{x,y}],['d',1,d.slice(1).map(String),{x,y}]],Q:[['큐 q',q.map(String)],['꺼낸 순서',ord.map(String)]],V:[]});
- s.pre.forEach((ps,k)=>{const i=k+1;ps.forEach(x=>{a[x].push(i);ind[i]++});
+ const wk=Array(n+1).fill(0);const st=(x,y)=>({A:[['work',1,wk.slice(1).map(String),{x,y}],['ind',1,ind.slice(1).map(String),{x,y}],['d',1,d.slice(1).map(String),{x,y}]],Q:[['큐 q',q.map(String)],['꺼낸 순서',ord.map(String)]],V:[]});
+ s.pre.forEach((ps,k)=>{const i=k+1;wk[i]=Wk[i];ps.forEach(x=>{a[x].push(i);ind[i]++});
   R.add({L:ps.length?[15,17,18,20,21,22]:[15,17],ph:`입력 · 작업 ${i}`,say:[['cin >> work[i] >> cnt',`work[${i}] = ${Wk[i]}, 선행 ${ps.length}개`],...(ps.length?[['a[x].push_back(i); ind[i]+=1',ps.map(x=>`${x}→${i}`).join(', ')+` · ind[${i}] = ${ind[i]}`]]:[])],note:ps.length?`작업 ${i}는 ${ps.join(', ')}가 끝나야 시작할 수 있다.`:`작업 ${i}는 기다릴 작업이 없다.`,hl:{tags:tags(),tgt:[i],ecur:ps.map(x=>ek(x,i))},...st(undefined,i)})});
  for(let i=1;i<=n;i++){if(ind[i]===0)q.push(i);d[i]=Wk[i]}
  R.add({L:[27,28,29,30],ph:'초기화',say:[['if (ind[i]==0) q.push(i)',`ind가 0인 ${q.join(', ')} → 큐`],['d[i]=work[i]','모든 i에 대해 (if 밖!)']],note:'d[i] = 작업 i가 끝나는 가장 이른 시각. 일단 자기 시간만 넣어 둔다.',hl:{tags:tags(),inq:q.slice()},...st()});
@@ -159,7 +163,7 @@ W.bf=(s,pi)=>{const P0=s.presets[pi||0],n=P0.n,wm=!!s.worm,R=mk(SIMS.bf(s,pi).vi
  for(let i=1;i<=n;i++){round=i;upd=false;
   for(let j=0;j<E.length;j++){const [x,y,z]=E[j],dx=dist[x],dy=dist[y],reach=wm||dx<BIG,c=dx+z,ok=reach&&dy>c;if(ok){dist[y]=c;upd=true;if(i===n)neg=true}
    const L=wm?[42,43,...(ok?[44,45]:[]),...(ok&&i===n?[46,47]:[])]:[31,32,33,34,36,...(ok?[37]:[]),...(ok&&i===n?[39,40]:[])];
-   R.add({L,ph:`라운드 ${i} · 간선 ${j+1}/${E.length}`,say:[[wm?'for (auto e : edges)':'x = from, y = to, z = cost',`${x}→${y}, 비용 ${z}`],[wm?'dist[e.to] > dist[e.from] + e.cost':'dist[x] != INF && dist[y] > dist[x] + z',reach?`${F(dy)} > ${F(dx)} + ${z} = ${c}`:`dist[${x}] = INF → 아직 못 가는 곳`,ok],...(ok?[[wm?'dist[e.to] = dist[e.from] + e.cost':'dist[y] = dist[x] + z',`dist[${y}] = ${c}`]]:[]),...(ok&&i===n?[['if (i == n)','n번째 라운드인데 또 줄었다 → 음수 사이클!',true]]:[])],
+   R.add({L,ph:`라운드 ${i} · 간선 ${j+1}/${E.length}`,say:[[wm?'for (auto e : edges)':'x = from, y = to, z = cost',`${x}→${y}, 비용 ${z}`],[wm?'dist[e.to] > dist[e.from] + e.cost':'dist[x] != INF && dist[y] > dist[x] + z',reach?`${F(dy)} > ${F(dx)} + ${z} = ${c}`:`dist[${x}] = INF → 아직 못 가는 곳`,ok],...(ok?[[wm?'dist[e.to] = dist[e.from] + e.cost':'dist[y] = dist[x] + z',`dist[${y}] = ${c}`]]:[]),...(ok&&i===n?[[wm?'if (i == N)':'if(i == n)',(wm?'N':'n')+'번째 라운드인데 또 줄었다 → 음수 사이클!',true]]:[])],
     note:!reach?`${x}에 아직 도달하지 못했으니 이 간선은 건너뛴다.`:ok?`${x}를 거치면 ${y}까지 ${c}로 더 짧다 → 갱신.`:`${x}를 거쳐도 짧아지지 않는다.`,hl:{tags:tags(),cur:[x],tgt:[y],ecur:[ek(x,y)]},...st(x,y)})}
   if(wm&&!upd){R.add({L:[52,53],ph:`라운드 ${i} 끝`,say:[['if (!updated) break','이번 라운드에 아무것도 안 바뀜',true]],note:'더 돌려도 그대로다 → 일찍 끝낸다. 음수 사이클 없음.',hl:{tags:tags()},...st()});break}
   if(!wm)R.add({L:[30],ph:`라운드 ${i} 끝`,say:[['for(int i=1; i<=n; i++)',i<n?`라운드 ${i+1}로`:'n번 다 돌았다']],note:i<n?'모든 간선을 한 번씩 봤다. 다시 처음 간선부터.':(neg?'n번째에도 갱신이 있었다 → 음수 사이클.':'n번째 라운드에서 갱신 없음 → 음수 사이클 없음.'),hl:{tags:tags()},...st()})}
@@ -167,5 +171,6 @@ W.bf=(s,pi)=>{const P0=s.presets[pi||0],n=P0.n,wm=!!s.worm,R=mk(SIMS.bf(s,pi).vi
  R.add({L:wm?[56]:neg?[45,46]:[49,50,51,52,53],ph:'출력',say:[['cout',ans]],note:wm?(neg?'시간이 줄어든 채 출발점으로 돌아올 수 있다 → YES.':'음수 사이클이 없다 → NO.'):(neg?'음수 사이클 → −1 하나만 출력.':'2~n번 도시까지의 최단 시간 (못 가면 −1).'),hl:{tags:tags()},...st()});
  return R};
 
-return(p,pi)=>{const f=W[p.sim.t]||(typeof WALK_X!=="undefined"&&WALK_X[p.sim.t]);return f?f(p.sim,pi):null};
+return(p,pi)=>{const f=W[p.sim.t]||(typeof WALK_X!=="undefined"&&WALK_X[p.sim.t]);const R=f?f(p.sim,pi):null;
+ if(R)R.steps.forEach(s=>{s.note=JOSA(s.note);s.ph=JOSA(s.ph);if(s.say)s.say=s.say.map(x=>{const y=x.slice();y[1]=JOSA(y[1]);return y})});return R};
 })();
