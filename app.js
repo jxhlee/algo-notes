@@ -199,20 +199,34 @@ function gridView(host,p,id){let rev=false;const sim=SIMS[p.sim.t](p.sim),G=sim.
 /* ── 코드 암기 ── */
 /* 채점: 띄어쓰기 · 줄바꿈 · 주석은 무시하고 코드 내용만 비교 */
 const VAR=String.raw`[A-Za-z_]\w*(?:\[[^\]]*\])*`;
-function normCode(t){const V='('+VAR+')';return t
+function normCode(t){return canonBraces(normBase(t))}
+function normBase(t){const V='('+VAR+')';return t
  .replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'')          // 주석
  .replace(/'(\\?.)'/g,'"$1"')                                       // 'a' == "a"
  .replace(/\s+/g,'').replace(/std::/g,'')                          // 띄어쓰기 · 줄바꿈 · std::
  .replace(/<<endl/g,'<<"\\n"')                                      // endl == "\n"
- .replace(/[{}]/g,'')                                               // 중괄호 있든 없든
  .replace(new RegExp(V+'=\\1([-+*/])','g'),'$1$2=')                 // x = x + y  ==  x += y
  .replace(new RegExp('(\\+\\+|--)'+V,'g'),'$2$1')                   // ++x == x++
  .replace(new RegExp(V+'\\+=1(?=[;),])','g'),'$1++').replace(new RegExp(V+'-=1(?=[;),])','g'),'$1--')  // x += 1 == x++
   .replace(/;+/g,';')}
-/* 정답 줄들이 내 답 안에 순서대로 들어 있는지 본다 (줄을 어떻게 나눴는지는 상관없음) */
-function gradeCode(exp,text){const U=normCode(text);let pos=0,extra=false;
- const ok=exp.map(e=>{const n=normCode(e).replace(/^;+/,'');if(!n)return true;while(U[pos]===';')pos++;if(U.startsWith(n,pos)){pos+=n.length;return true}const j=U.indexOf(n,pos);if(j>=0){extra=true;pos=j+n.length;return true}return false});
- while(U[pos]===';')pos++;const all=ok.every(Boolean)&&!extra&&pos===U.length;return{ok,all,g:ok.filter(Boolean).length,extra:extra||pos<U.length}}
+/* 중괄호: if / for / while / else 뒤 몸통이 '한 문장'일 때만 { } 유무를 같게 본다. 그 밖의 { } 는 짝·위치가 정답과 같아야 한다. */
+function canonBraces(s){const isId=c=>c&&/\w/.test(c);
+ const match=(t,i)=>{let d=0,q=0;for(let k=i;k<t.length;k++){const c=t[k];if(q){if(c==='\\')k++;else if(c==='"')q=0;continue}if(c==='"'){q=1;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return k}return -1};
+ const stmts=t=>{let p=0,b=0,q=0,n=0;for(let k=0;k<t.length;k++){const c=t[k];if(q){if(c==='\\')k++;else if(c==='"')q=0;continue}if(c==='"'){q=1;continue}
+   if(c==='(')p++;else if(c===')')p--;else if(c==='{')b++;else if(c==='}'){if(--b===0&&p===0&&t[k+1]!==';')n++}else if(c===';'&&p===0&&b===0)n++;
+   if(p===0&&b===0&&t.startsWith('else',k)&&!isId(t[k-1])&&!isId(t[k+4]))n--}return n};
+ const ctl=o=>{if(/(^|[^\w])(else|do)$/.test(o))return true;if(!o.endsWith(')'))return false;let d=0,k=o.length-1;for(;k>=0;k--){if(o[k]===')')d++;else if(o[k]==='('&&--d===0)break}return /(^|[^\w])(if|for|while)$/.test(o.slice(0,k))};
+ let o='',i=0;while(i<s.length){const c=s[i];
+  if(c==='"'){let k=i+1;while(k<s.length&&s[k]!=='"'){if(s[k]==='\\')k++;k++}o+=s.slice(i,k+1);i=k+1;continue}
+  if(c==='{'){const j=match(s,i);if(j<0){o+=c;i++;continue}const inner=canonBraces(s.slice(i+1,j));
+   const dangling=/^if\(/.test(inner)&&!/else/.test(inner)&&s.startsWith('else',j+1);
+   o+=ctl(o)&&stmts(inner)===1&&!dangling?inner:'{'+inner+'}';i=j+1;continue}
+  o+=c;i++}return o}
+/* 정답 줄들이 내 답 안에 순서대로 들어 있는지 본다 (줄을 어떻게 나눴는지는 상관없음).
+   맞았는지는 전체를 통째로 비교해서 정하고, 줄별 표시는 어느 줄이 틀렸는지 알려 주는 용도다. */
+function gradeCode(exp,text){const whole=normCode(exp.join('\n'))===normCode(text);const U=normBase(text).replace(/[{}]/g,'');let pos=0,extra=false;
+ const ok=exp.map(e=>{const n=normBase(e).replace(/[{}]/g,'').replace(/^;+/,'');if(!n)return true;while(U[pos]===';')pos++;if(U.startsWith(n,pos)){pos+=n.length;return true}const j=U.indexOf(n,pos);if(j>=0){extra=true;pos=j+n.length;return true}return false});
+ while(U[pos]===';')pos++;const lines=ok.every(Boolean)&&!extra&&pos===U.length;return{ok,all:whole,g:ok.filter(Boolean).length,extra:extra||pos<U.length,brace:lines&&!whole}}
 
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const OPS=new Set(['==','!=','<=','>=','<','>','+=','-=','++','--','&&','||','=','+','-','*','/','!']);
@@ -265,8 +279,8 @@ function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='rea
   if(hL){let lock=0;const sync=(from,to)=>()=>{if(lock)return;lock=1;const blk=[...from.querySelectorAll('[data-i],.hb')].find(e=>e.offsetTop+e.offsetHeight>from.scrollTop);if(blk){const key=blk.classList.contains('hb')?`.hb[data-k="${blk.dataset.k}"]`:`[data-i="${blk.dataset.i}"]`;let t=to.querySelector(key);if(!t&&blk.dataset.i!=null){const ln=+blk.dataset.i;const c=CH.find((q,k)=>holes.has(k)&&q.a<=ln&&ln<=q.b);if(c)t=to.querySelector(`.hb[data-k="${CH.indexOf(c)}"]`)}if(t)to.scrollTop=t.offsetTop-(blk.offsetTop-from.scrollTop)}requestAnimationFrame(()=>lock=0)};hR.addEventListener('scroll',sync(hR,hL));hL.addEventListener('scroll',sync(hL,hR))}
   function grade(box){const k=+box.dataset.k,c=CH[k],ta=$('.hb-ta',box),r=$('.hb-r',box);const exp=[];for(let i=c.a;i<=c.b;i++)if(L[i].trim())exp.push(i);
    const G=gradeCode(exp.map(i=>L[i]),ta.value);let out='';res[k]={};const g=G.g;
-   exp.forEach((i,j)=>{const y=G.ok[j];res[k][i]=y;if(!y)out+=`<div class="wl no"><b>${i+1}</b><span>${hl(L[i].trim())}</span><em>이 줄이 없거나 내용이 달라요</em></div>`});
-   if(G.extra)out+=`<p class="note">정답에 없는 코드가 더 들어 있어요.</p>`;
+   exp.forEach((i,j)=>{const b=G.brace&&/[{}]/.test(L[i]),y=G.ok[j]&&!b;res[k][i]=y;if(!y)out+=`<div class="wl no"><b>${i+1}</b><span>${hl(L[i].trim())}</span><em>${b?'중괄호 짝·위치를 확인해요':'이 줄이 없거나 내용이 달라요'}</em></div>`});
+   if(G.extra)out+=`<p class="note">정답에 없는 코드가 더 들어 있어요.</p>`;if(G.brace)out+=`<p class="note">줄 내용은 다 맞지만 중괄호 { } 의 짝이나 위치가 정답과 달라요.</p>`;
    const all=G.all;box.classList.toggle('ok',all);box.classList.toggle('no',!all);
    r.innerHTML=`<p class="score">${all?'✓ 정답!':`${g} / ${exp.length} 줄 맞음${out?' — 확인할 곳:':''}`}</p>${all?'':`<div class="wlist">${out}</div>`}`;if(all){const keep=ci;ci=k;markDone();ci=keep}
    const lb=hL&&am==='cmp'&&hL.querySelector(`.hb[data-k="${k}"]`);if(lb){lb.classList.toggle('ok',all);lb.classList.toggle('no',!all);$$('[data-i]',lb).forEach(e=>{const v=res[k][+e.dataset.i];e.classList.toggle('ok',v===true);e.classList.toggle('no',v===false)})}return all}
@@ -287,13 +301,13 @@ function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='rea
    else{miss++;b.classList.add('no');setTimeout(()=>b.classList.remove('no'),450);$('#osc',mb).textContent=`그 줄은 아직 아니다. (틀린 클릭 ${miss})`}}
   draw();$('#or',mb).onclick=()=>{seed++;build()}}
  function write(mb,R){const exp=[];for(let i=R.a;i<=R.b;i++)if(L[i].trim())exp.push(L[i]);
-  mb.innerHTML=`<p class="tip">보지 않고 이 조각을 직접 써 보자. 띄어쓰기 · 줄바꿈 · 주석 · 중괄호 유무는 채점에서 무시해요 (i++ / ++i / i+=1, endl / "\n"도 같게 봐요). Tab = 공백 4칸.</p><textarea id="wt" class="wt" rows="${Math.min(22,exp.length+3)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 입력"></textarea><div class="tools"><button class="btn pri" id="wc">채점</button><button class="btn" id="wh">첫 줄 힌트</button></div><div id="wr" aria-live="polite"></div>`;
+  mb.innerHTML=`<p class="tip">보지 않고 이 조각을 직접 써 보자. 띄어쓰기 · 줄바꿈 · 주석은 무시하고, if / for / while 몸통이 한 줄일 때 { } 유무도 같게 봐요 (i++ / ++i / i+=1, endl / "\n"도 같게 봐요). Tab = 공백 4칸.</p><textarea id="wt" class="wt" rows="${Math.min(22,exp.length+3)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 입력"></textarea><div class="tools"><button class="btn pri" id="wc">채점</button><button class="btn" id="wh">첫 줄 힌트</button></div><div id="wr" aria-live="polite"></div>`;
   const ta=$('#wt',mb);ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart;ta.setRangeText('    ',s,ta.selectionEnd,'end')}});
   $('#wh',mb).onclick=()=>{if(!ta.value.trim())ta.value=exp[0].trim()+'\n'};
   $('#wc',mb).onclick=()=>{const G=gradeCode(exp,ta.value);let out='';
-   exp.forEach((e,k)=>{const y=G.ok[k];out+=`<div class="wl ${y?'ok':'no'}"><b>${y?'✓':'✗'}</b><span>${hl(e.trim())}</span>${!y?`<em>이 줄이 없거나 내용이 달라요</em>`:''}</div>`});
-   if(G.extra)out+=`<p class="note">정답에 없는 코드가 더 들어 있어요.</p>`;
-   $('#wr',mb).innerHTML=`<p class="score">${G.all?'✓ 정답! 이 조각 완료!':`${G.g} / ${exp.length} 줄 맞음`}</p><div class="wlist">${out}</div>`;if(G.all)markDone()}}
+   exp.forEach((e,k)=>{const b=G.brace&&/[{}]/.test(e),y=G.ok[k]&&!b;out+=`<div class="wl ${y?'ok':'no'}"><b>${y?'✓':b?'?':'✗'}</b><span>${hl(e.trim())}</span>${b?`<em>중괄호 짝·위치를 확인해요</em>`:!y?`<em>이 줄이 없거나 내용이 달라요</em>`:''}</div>`});
+   if(G.extra)out+=`<p class="note">정답에 없는 코드가 더 들어 있어요.</p>`;if(G.brace)out+=`<p class="note">줄 내용은 다 맞지만 중괄호 { } 의 짝이나 위치가 정답과 달라요.</p>`;
+   $('#wr',mb).innerHTML=`<p class="score">${G.all?'✓ 정답! 이 조각 완료!':G.brace?'✗ 줄 내용은 맞지만 중괄호 { } 가 정답과 달라요':`${G.g} / ${exp.length} 줄 맞음`}</p><div class="wlist">${out}</div>`;if(G.all)markDone()}}
  build()}
 
 /* ── 접기 / 펴기 ── */
