@@ -18,7 +18,11 @@ function check(id,pi,pick,ref,opt={}){
  const W=WALK(P[id],pi);const L=P[id].code.split('\n');const bad=[];
  W.steps.forEach((s,i)=>(s.L||[]).forEach(n=>{if(n<1||n>L.length||!L[n-1].trim())bad.push(`${i+1}단계: ${n}번 줄은 빈 줄/범위 밖`)}));
  const ws=W.steps.map(pick);steps+=ws.length;
- const rs=ref.filter((x,i)=>i===0||x!==ref[i-1]);
+ const dd=a=>a.filter((x,i)=>i===0||x!==a[i-1]);let rs=dd(ref);
+ /* CPP_REFS 폴더가 있으면: 실제 C++ 실행 기록을 기준으로 쓰고, JS 기준 기록과도 똑같은지 확인 */
+ const cf=process.env.CPP_REFS&&path.join(process.env.CPP_REFS,`${id}_${pi}.snap`);
+ if(cf){if(!fs.existsSync(cf))bad.push('C++ 기록 없음');else{const cr=dd(fs.readFileSync(cf,'utf8').split(/\r?\n/).filter(Boolean));
+  if(cr.join('\n')!==rs.join('\n')){let k=0;while(k<cr.length&&cr[k]===rs[k])k++;bad.push(`JS 기준 기록이 실제 C++ 기록과 ${k}번째 상태부터 다름\n      C++: ${cr[k]}\n      JS : ${rs[k]}`)}rs=cr}}
  let j=0;
  for(let i=0;i<ws.length;i++){let k=j;while(k<rs.length&&rs[k]!==ws[i])k++;
   if(k===rs.length){const ever=rs.indexOf(ws[i]);
