@@ -197,6 +197,16 @@ function gridView(host,p,id){let rev=false;const sim=SIMS[p.sim.t](p.sim),G=sim.
  build()}
 
 /* ── 코드 암기 ── */
+/* 채점: 띄어쓰기 · 줄바꿈 · 주석은 무시하고 코드 내용만 비교 */
+const VAR=String.raw`[A-Za-z_]\w*(?:\[[^\]]*\])*`;
+function normCode(t){return t.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/.*$/gm,'').replace(/\s+/g,'').replace(/std::/g,'')
+ .replace(new RegExp('(\\+\\+|--)('+VAR+')','g'),'$2$1').replace(new RegExp('('+VAR+')\\+=1(?=[;),])','g'),'$1++').replace(new RegExp('('+VAR+')-=1(?=[;),])','g'),'$1--')
+ .replace(/;+/g,';')}
+/* 정답 줄들이 내 답 안에 순서대로 들어 있는지 본다 (줄을 어떻게 나눴는지는 상관없음) */
+function gradeCode(exp,text){const U=normCode(text);let pos=0,extra=false;
+ const ok=exp.map(e=>{const n=normCode(e);if(!n)return true;if(U.startsWith(n,pos)){pos+=n.length;return true}const j=U.indexOf(n,pos);if(j>=0){extra=true;pos=j+n.length;return true}return false});
+ const all=ok.every(Boolean)&&!extra&&pos===U.length;return{ok,all,g:ok.filter(Boolean).length,extra:extra||pos<U.length}}
+
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const OPS=new Set(['==','!=','<=','>=','<','>','+=','-=','++','--','&&','||','=','+','-','*','/','!']);
 function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='read',lvl=1,seed=1,holes=null,typed={},shown={},res={};
@@ -219,7 +229,7 @@ function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='rea
   mb.innerHTML=`<div class="tools"><label class="ctl">난이도 <select id="lv"><option value="1">쉬움: 이름·숫자</option><option value="2">보통: 키워드·연산자까지</option><option value="3">어려움: 줄 전체</option></select></label><button class="btn pri" id="bc">채점</button><button class="btn" id="bs">정답 보기</button><button class="btn" id="br">다시 섞기</button></div><p class="score" id="bsc" aria-live="polite">${n} 칸. Enter = 다음 칸.</p><div class="scroll"><div class="code">${rows}</div></div>`;
   $('#lv',mb).value=lvl;$('#lv',mb).onchange=e=>{lvl=+e.target.value;build()};$('#br',mb).onclick=()=>{seed++;build()};
   const ins=$$('input.bk',mb);ins.forEach((x,k)=>{x.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();(ins[k+1]||x).focus()}});x.addEventListener('input',()=>x.classList.remove('ok','no'))});
-  const same=(a,b)=>a.replace(/\s+/g,'')===b.replace(/\s+/g,'');
+  const same=(a,b)=>normCode(a)===normCode(b);
   $('#bc',mb).onclick=()=>{let g=0;ins.forEach(x=>{const y=same(x.value,x.dataset.a);x.classList.toggle('ok',y);x.classList.toggle('no',!y);if(y)g++});$('#bsc',mb).textContent=`${g} / ${ins.length} 정답`+(g===ins.length?' — 이 조각 완료!':'');if(g===ins.length)markDone()};
   $('#bs',mb).onclick=()=>ins.forEach(x=>{x.value=x.dataset.a;x.className=x.className.replace(/ ?(ok|no)/g,'')+' shown'});if(ins[0])ins[0].focus({preventScroll:true})}
 
@@ -247,11 +257,11 @@ function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='rea
   const hL=$('#hL',mb),hR=$('#hR',mb);
   if(hL){let lock=0;const sync=(from,to)=>()=>{if(lock)return;lock=1;const blk=[...from.querySelectorAll('[data-i],.hb')].find(e=>e.offsetTop+e.offsetHeight>from.scrollTop);if(blk){const key=blk.classList.contains('hb')?`.hb[data-k="${blk.dataset.k}"]`:`[data-i="${blk.dataset.i}"]`;let t=to.querySelector(key);if(!t&&blk.dataset.i!=null){const ln=+blk.dataset.i;const c=CH.find((q,k)=>holes.has(k)&&q.a<=ln&&ln<=q.b);if(c)t=to.querySelector(`.hb[data-k="${CH.indexOf(c)}"]`)}if(t)to.scrollTop=t.offsetTop-(blk.offsetTop-from.scrollTop)}requestAnimationFrame(()=>lock=0)};hR.addEventListener('scroll',sync(hR,hL));hL.addEventListener('scroll',sync(hL,hR))}
   function grade(box){const k=+box.dataset.k,c=CH[k],ta=$('.hb-ta',box),r=$('.hb-r',box);const exp=[];for(let i=c.a;i<=c.b;i++)if(L[i].trim())exp.push(i);
-   const got=ta.value.split('\n').filter(x=>x.trim());let g=0,out='';res[k]={};
-   exp.forEach((i,j)=>{const e=L[i],y=got[j]!=null&&sq(got[j])===sq(e);res[k][i]=y;if(y)g++;if(!y)out+=`<div class="wl no"><b>${i+1}</b><span>${hl(e.trim())}</span><em>내 답: ${esc(got[j]!=null?got[j].trim():'(없음)')}</em></div>`});
-   if(got.length>exp.length)out+=`<p class="note">줄이 ${got.length-exp.length}개 더 많아요.</p>`;
-   const all=g===exp.length&&got.length===exp.length;box.classList.toggle('ok',all);box.classList.toggle('no',!all);
-   r.innerHTML=`<p class="score">${all?'✓ 완벽!':`${g} / ${exp.length} 줄 정답 — 틀린 줄:`}</p>${all?'':`<div class="wlist">${out}</div>`}`;if(all){const keep=ci;ci=k;markDone();ci=keep}
+   const G=gradeCode(exp.map(i=>L[i]),ta.value);let out='';res[k]={};const g=G.g;
+   exp.forEach((i,j)=>{const y=G.ok[j];res[k][i]=y;if(!y)out+=`<div class="wl no"><b>${i+1}</b><span>${hl(L[i].trim())}</span><em>이 줄이 없거나 내용이 달라요</em></div>`});
+   if(G.extra)out+=`<p class="note">정답에 없는 코드가 더 들어 있어요.</p>`;
+   const all=G.all;box.classList.toggle('ok',all);box.classList.toggle('no',!all);
+   r.innerHTML=`<p class="score">${all?'✓ 정답!':`${g} / ${exp.length} 줄 맞음${out?' — 확인할 곳:':''}`}</p>${all?'':`<div class="wlist">${out}</div>`}`;if(all){const keep=ci;ci=k;markDone();ci=keep}
    const lb=hL&&am==='cmp'&&hL.querySelector(`.hb[data-k="${k}"]`);if(lb){lb.classList.toggle('ok',all);lb.classList.toggle('no',!all);$$('[data-i]',lb).forEach(e=>{const v=res[k][+e.dataset.i];e.classList.toggle('ok',v===true);e.classList.toggle('no',v===false)})}return all}
   $$('#hR .hb',mb).forEach(box=>{const k=+box.dataset.k,ta=$('.hb-ta',box);
    ta.addEventListener('input',()=>{typed[k]=ta.value;box.classList.remove('ok','no')});
@@ -270,13 +280,13 @@ function memView(host,p,id){const L=linesOf(p),CH=chunksOf(p);let ci=0,mode='rea
    else{miss++;b.classList.add('no');setTimeout(()=>b.classList.remove('no'),450);$('#osc',mb).textContent=`그 줄은 아직 아니다. (틀린 클릭 ${miss})`}}
   draw();$('#or',mb).onclick=()=>{seed++;build()}}
  function write(mb,R){const exp=[];for(let i=R.a;i<=R.b;i++)if(L[i].trim())exp.push(L[i]);
-  mb.innerHTML=`<p class="tip">보지 않고 이 조각을 직접 써 보자. 빈 줄과 공백은 채점에서 무시한다. Tab = 공백 4칸.</p><textarea id="wt" class="wt" rows="${Math.min(22,exp.length+3)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 입력"></textarea><div class="tools"><button class="btn pri" id="wc">채점</button><button class="btn" id="wh">첫 줄 힌트</button></div><div id="wr" aria-live="polite"></div>`;
+  mb.innerHTML=`<p class="tip">보지 않고 이 조각을 직접 써 보자. 띄어쓰기 · 줄바꿈 · 주석은 채점에서 무시해요 (i++ / ++i / i+=1도 같게 봐요). Tab = 공백 4칸.</p><textarea id="wt" class="wt" rows="${Math.min(22,exp.length+3)}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 입력"></textarea><div class="tools"><button class="btn pri" id="wc">채점</button><button class="btn" id="wh">첫 줄 힌트</button></div><div id="wr" aria-live="polite"></div>`;
   const ta=$('#wt',mb);ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart;ta.setRangeText('    ',s,ta.selectionEnd,'end')}});
   $('#wh',mb).onclick=()=>{if(!ta.value.trim())ta.value=exp[0].trim()+'\n'};
-  $('#wc',mb).onclick=()=>{const got=ta.value.split('\n').filter(x=>x.trim());const sq=s=>s.replace(/\s+/g,'');let g=0,out='';
-   exp.forEach((e,k)=>{const y=got[k]!=null&&sq(got[k])===sq(e);if(y)g++;out+=`<div class="wl ${y?'ok':'no'}"><b>${y?'✓':'✗'}</b><span>${hl(e.trim())}</span>${!y?`<em>내 답: ${esc(got[k]!=null?got[k].trim():'(없음)')}</em>`:''}</div>`});
-   if(got.length>exp.length)out+=`<p class="note">줄이 ${got.length-exp.length}개 더 많다.</p>`;
-   $('#wr',mb).innerHTML=`<p class="score">${g} / ${exp.length} 줄 정답${g===exp.length&&got.length===exp.length?' — 이 조각 완료!':''}</p><div class="wlist">${out}</div>`;if(g===exp.length&&got.length===exp.length)markDone()}}
+  $('#wc',mb).onclick=()=>{const G=gradeCode(exp,ta.value);let out='';
+   exp.forEach((e,k)=>{const y=G.ok[k];out+=`<div class="wl ${y?'ok':'no'}"><b>${y?'✓':'✗'}</b><span>${hl(e.trim())}</span>${!y?`<em>이 줄이 없거나 내용이 달라요</em>`:''}</div>`});
+   if(G.extra)out+=`<p class="note">정답에 없는 코드가 더 들어 있어요.</p>`;
+   $('#wr',mb).innerHTML=`<p class="score">${G.all?'✓ 정답! 이 조각 완료!':`${G.g} / ${exp.length} 줄 맞음`}</p><div class="wlist">${out}</div>`;if(G.all)markDone()}}
  build()}
 
 /* ── 접기 / 펴기 ── */
