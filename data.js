@@ -834,6 +834,7 @@ code:`#include <iostream>
 #include <vector>
 #include <string>
 #include <utility>
+#include <cstdint>
 using namespace std;
 
 //정수 val가 문자열 str에 정합한가? 
@@ -1381,7 +1382,7 @@ P.prim.fl={1:[10,11,13,14],5:[30,31,32]};
 P.line.fl={3:[27,28,29,30,31]};
 P.book.fl={3:[28,29,30,31,32]};
 P.worm.fl={2:[39,42,43,44,45]};
-P.mushi.fl={1:[126,128,129],2:[110,112,114,117,118,119]};
+P.mushi.fl={1:[127,129,130],2:[111,113,115,118,119,120]};
 P.virus.fl={1:[33,35]};
 P.virus.flow[3][2]='1번과 같은 무리인 컴퓨터 수(1번 자신은 빼고)를 출력한다.';
 P.book.flow[3][2]='푼 문제 다음에 풀어야 하는 문제들의 기다림 수를 줄이고, 0이 된 문제를 PQ에 넣는다.';

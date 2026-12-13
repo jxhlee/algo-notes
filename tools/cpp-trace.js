@@ -59,7 +59,7 @@ const SPEC={
   ins:{37:'D_=&dist;NG_=&negativeCycle;N_=N;SNAP',44:'SNAP',47:'SNAP'}},
  mushi:{top:`std::vector<int>*A_=0,*B_=0;std::vector<std::string> R_;
 #define SNAP {std::vector<std::string> a,b;if(A_)for(int x:*A_)a.push_back(S_(x));if(B_)for(int x:*B_)b.push_back(S_(x));std::cerr<<"a="<<J_(a)<<"|b="<<J_(b)<<"|r="<<J_(R_)<<"\\n";}`,
-  ins:{71:'B_=&vec;',79:'R_.push_back(S_(plicand)+"×"+S_(plier));SNAP',92:'SNAP',94:'SNAP',100:'A_=&vec;',105:'B_=0;',117:'SNAP',119:'SNAP',128:'A_=&vec;SNAP'}},
+  ins:{72:'B_=&vec;',80:'R_.push_back(S_(plicand)+"×"+S_(plier));SNAP',93:'SNAP',95:'SNAP',101:'A_=&vec;',106:'B_=0;',118:'SNAP',120:'SNAP',129:'A_=&vec;SNAP'}},
  maze:{top:`std::vector<std::vector<std::pair<int,int>>>*ND_=0;std::vector<std::pair<int,int>>*NX_=0;
 #define F_(c) ("("+S_(c.first)+","+S_(c.second)+")")
 #define SNAP {std::vector<std::string> a,b;if(ND_&&!ND_->empty())for(auto&c:ND_->back())a.push_back(F_(c));if(NX_)for(auto&c:*NX_)b.push_back(F_(c));std::cerr<<"cur="<<J_(a)<<"|nex="<<J_(b)<<"\\n";}`,
