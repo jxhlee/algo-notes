@@ -104,8 +104,8 @@ W.uf=s=>{const n=s.n,par=range(0,n),find=ufFind(par),R=mk({type:'forest',n}),out
  s.ops.forEach(([op,a,b],k)=>{const before=par.slice();
   if(op===0){const A=find(a),B=find(b),go=A!==B;if(go)par[B]=A;const pc=range(1,n).filter(i=>i!==B&&before[i]!==par[i]);
    R.add({L:go?[33,35,36,14,15,17,18]:[33,35,36,14,15,17],ph:`연산 ${k+1} · 0 ${a} ${b}`,say:[['cin >> op >> a >> b',`op = 0 → 합치기`],['a = find(a); b = find(b)',`루트 ${A}, ${B}`],['if(a != b) parent[b] = a',go?`parent[${B}] = ${A}`:`${A} == ${B} → 이미 같은 집합`,go]],note:(go?`${b} 쪽 루트 ${B}를 ${a} 쪽 루트 ${A} 밑에 붙인다.`:'이미 같은 집합이라 아무것도 안 한다.')+(pc.length?` (find의 경로 압축으로 parent[${pc.join('], parent[')}]도 루트를 바로 가리키게 됨)`:''),hl:{par:par.slice(),cur:[a,b]},...st(B,A)})}
-  else{const fa=find(a),fb=find(b),eq=fa===fb;out.push(eq?'YES':'NO');
-   R.add({L:[33,35,39,eq?40:43],ph:`연산 ${k+1} · 1 ${a} ${b}`,say:[['cin >> op >> a >> b','op = 1 → 같은 집합인지 검사'],['if(find(a) == find(b))',`${fa} == ${fb}`,eq],['cout',eq?'YES':'NO']],note:`${a}의 루트 ${fa}, ${b}의 루트 ${fb} → ${eq?'같은 집합':'다른 집합'}.`,hl:{par:par.slice(),cur:[a,b]},...st(a,b)})}});
+  else{const fa=find(a),fb=find(b),eq=fa===fb;out.push(eq?'YES':'NO');const pc=range(1,n).filter(i=>before[i]!==par[i]);
+   R.add({L:[33,35,39,...(pc.length?[10]:[]),eq?40:43],ph:`연산 ${k+1} · 1 ${a} ${b}`,say:[['cin >> op >> a >> b','op = 1 → 같은 집합인지 검사'],['if(find(a) == find(b))',`${fa} == ${fb}`,eq],...(pc.length?[['return parent[x] = find(parent[x])',pc.map(i=>`parent[${i}]: ${before[i]} → ${par[i]}`).join(', ')]]:[]),['cout',eq?'YES':'NO']],note:`${a}의 루트 ${fa}, ${b}의 루트 ${fb} → ${eq?'같은 집합':'다른 집합'}.`+(pc.length?` 검사만 했는데도 find가 루트를 찾고 돌아오면서 ${pc.map(i=>`parent[${i}]를 ${before[i]}에서 ${par[i]}로`).join(', ')} 바꿨다 (경로 압축).`:''),hl:{par:par.slice(),cur:[a,b]},...st(a,b)})}});
  return R};
 
 W.virus=s=>{const n=s.n,par=range(0,n),find=ufFind(par),R=mk({type:'forest',n});let cnt=0;

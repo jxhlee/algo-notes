@@ -76,9 +76,13 @@ heap(s){const h=[0];let hn=0;const mx=s.max,better=(a,b)=>mx?a>b:a<b;const rows=
 
 uf(s){const n=s.n,par=range(0,n);const find=x=>par[x]===x?x:(par[x]=find(par[x]));
  const rows=[{c:['초기','-',...range(1,n).map(String),''],hl:{par:par.slice()},note:'parent[i] = i'}];
- s.ops.forEach(([op,a,b],i)=>{let out='';if(op===0){const A=find(a),B=find(b);if(A!==B)par[B]=A}else out=find(a)===find(b)?'YES':'NO';
-  rows.push({c:[i+1,`${op} ${a} ${b}`,...range(1,n).map(j=>String(par[j])),out],hl:{par:par.slice(),cur:[a,b]},note:op===0?`union(${a}, ${b})`:`find(${a}) vs find(${b}) — find도 경로를 압축한다`})});
- return{cols:['#','op a b',...range(1,n).map(i=>'p['+i+']'),'출력'],fixed:2,rows,vis:{type:'forest',n},intro:'각 줄 = 연산 후 parent 배열. op 1(검사)에서도 find가 경로 압축을 하므로 parent가 바뀔 수 있다.'}},
+ s.ops.forEach(([op,a,b],i)=>{let out='',note;const before=par.slice();
+  if(op===0){const A=find(a),B=find(b);if(A!==B)par[B]=A;note=A!==B?`union(${a}, ${b}): 루트 ${A}, ${B} → parent[${B}] = ${A}`:`union(${a}, ${b}): 루트가 같아 그대로`}
+  else{const A=find(a),B=find(b);out=A===B?'YES':'NO';note=`find(${a}) = ${A}, find(${b}) = ${B} → ${out}`}
+  const comp=range(1,n).filter(j=>before[j]!==par[j]&&before[j]!==j);
+  if(comp.length)note+=` · 경로 압축: ${comp.map(j=>`parent[${j}] ${before[j]} → ${par[j]}`).join(', ')}`;
+  rows.push({c:[i+1,`${op} ${a} ${b}`,...range(1,n).map(j=>String(par[j])),out],hl:{par:par.slice(),cur:[a,b]},note})});
+ return{cols:['#','op a b',...range(1,n).map(i=>'p['+i+']'),'출력'],fixed:2,rows,vis:{type:'forest',n},intro:'각 줄 = 연산 후 parent 배열. find는 루트를 찾고 돌아오면서 지나온 칸의 parent를 루트로 바꾼다(경로 압축). 이 예제에서는 5번(1 6 3)과 9번(1 2 1)에서 검사만 했는데도 parent가 바뀐다.'}},
 
 virus(s){const n=s.n,par=range(0,n);const find=x=>par[x]===x?x:(par[x]=find(par[x]));
  const rows=[{c:['초기','-',...range(1,n).map(String)],hl:{par:par.slice()},note:'parent[i] = i'}];

@@ -522,7 +522,7 @@ nodes:[N('in','n, m · op a b',0,'cin >> n >> m§cin >> op >> a >> b'),N('par','
 edges:[['in','par','parent[i]=i'],['in','op','op'],['op','uni','op 0'],['op','find','op 1'],['uni','find','루트'],['find','par','압축'],['uni','par','parent[b]=a'],['find','out','비교']],
 flow:[['in,par','for(int i = 0; i <= n§parent[i] = i','모두 자기 자신이 루트.'],['op,uni','if(op == 0)§union_set(a, b);','op 0: 합치기.'],['uni,find','a = find(a)§b = find(b)','각자의 루트를 찾는다.'],['uni,par','if(a != b)§parent[b] = a','루트가 다르면 b의 루트를 a의 루트 밑으로.'],['find,par','if(parent[x] == x)§return parent[x] = find','find는 재귀로 루트를 찾고, 돌아오며 parent[x]를 루트로 바꾼다.'],['op,find,out','if(find(a) == find(b))§cout << "YES§cout << "NO','op 1: 루트가 같으면 YES.']],
 chunks:[['#include','parent 배열',''],['int find','find (경로 압축)','한 줄 return이 핵심'],['void union_set','union',''],['int main','초기화',''],['while(m--)','연산 처리','']],
-sim:{t:'uf',n:7,ops:[[0,1,3],[1,1,7],[0,7,6],[1,7,1],[0,3,7],[0,4,2],[0,1,1],[1,1,1]]}};
+sim:{t:'uf',n:7,ops:[[0,1,3],[0,7,6],[1,1,6],[0,1,7],[1,6,3],[0,4,2],[0,2,5],[0,3,5],[1,2,1]]}};
 
 P.virus={ch:'heap',title:'바이러스',algo:'유니온 파인드 · 연결 요소 크기',
 sum:`연결된 컴퓨터 쌍을 전부 union한 뒤, 2~n번 중 1번과 루트가 같은 컴퓨터의 수를 센다. 그것이 1번을 통해 감염되는 컴퓨터 수다. (BFS/DFS로도 풀 수 있다.)`,
@@ -821,7 +821,7 @@ nodes:[N('in','TC · N M W',0,'cin >> TC§cin >> N >> M >> W'),N('road','도로 
 edges:[['road','edges','2개씩'],['worm','edges','−T'],['in','road','M개'],['in','worm','W개'],['round','rel','모든 간선'],['edges','rel','e'],['dist','rel','비교'],['rel','dist','갱신'],['rel','flag','updated'],['flag','stop','false?'],['rel','det','i == N?'],['det','flag','true'],['flag','out','']],
 flow:[['in,road,worm,edges','edges.push_back({S, E, T})§edges.push_back({E, S, T})§edges.push_back({S, E, -T})','도로는 양방향, 웜홀은 한 방향 음수 간선.'],['dist','vector<int> dist(N + 1, 0)','모든 dist = 0 → 모든 정점이 출발점.'],['round,rel,dist,flag','for (auto e : edges)§if (dist[e.to] > dist[e.from] + e.cost)§updated = true','라운드마다 모든 간선을 완화.'],['stop,flag','if (!updated)§break;','한 번도 안 바뀌면 더 해도 그대로 → 종료.'],['det,flag','if (i == N)§negativeCycle = true','N번째 라운드에서 바뀌었다면 음수 사이클.'],['out','cout << (negativeCycle','YES = 시간이 줄어든 채로 돌아올 수 있음.']],
 chunks:[['#include','Edge 구조체',''],['int main','케이스 입력',''],['vector<Edge> edges','도로와 웜홀 간선','도로 2개, 웜홀 1개'],['vector<int> dist','라운드 반복','updated로 조기 종료'],['cout << (negativeCycle','출력','']],
-sim:{t:'bf',worm:true,presets:[{name:'케이스 1',n:3,road:[[1,2,2],[1,3,4],[2,3,1]],worm:[[3,1,3]]},{name:'케이스 2',n:3,road:[[1,2,3],[2,3,1]],worm:[[3,1,8]]}],pos:{1:[.1,.5],2:[.55,.14],3:[.9,.8]}}};
+sim:{t:'bf',worm:true,presets:[{name:'케이스 1',n:3,road:[[1,2,2],[1,3,4],[2,3,1]],worm:[[3,1,3]]},{name:'케이스 2',n:3,road:[[1,2,3],[2,3,4]],worm:[[3,1,8]]}],pos:{1:[.1,.5],2:[.55,.14],3:[.9,.8]}}};
 
 /* ───────────── 개념 지도 ───────────── */
 /* ───────────── 이가연 선생님 ───────────── */
