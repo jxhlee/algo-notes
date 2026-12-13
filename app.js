@@ -726,18 +726,19 @@ function boConcept(pb){
    s+=`<polyline class="bo-ln ${c}" points="${pts.join(' ')}"/><text class="bo-lb ${c}" x="${(last[0]+6).toFixed(1)}" y="${(last[1]+(lab==='2ⁿ'?10:lab==='n²'?10:4)).toFixed(1)}">${lab}</text>`});
   setSVG(el,`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="증가율 비교 그래프">${s}</svg>`)})}
 
-function boSteps(pb){let ti=0;const typed={};
+const boDone=new Set();
+function boSteps(pb){let ti=0;const typed={},done=boDone;
  function build(){const t=BIGO.TABLES[ti],st=typed[ti]||(typed[ti]={}),sh=t.show||{};
-  const ans=(i,c)=>{const r=t.rows[i];const key=(c===2?'f':'t')+i;return c===1?String(r[1]):sh[key]||boPretty(r[c])};
-  const dflt={};t.vars.forEach(v=>dflt[v]=v==='n'?(t.id==='half'?8:4):3);
+  const ans=(i,c)=>{const r=t.rows[i];const key=['','s','f','t'][c]+i;return sh[key]||boPretty(r[c])};
+  const dflt={};t.vars.forEach(v=>dflt[v]=v==='n'?(t.cond==='pow2'?8:t.cond==='even'?6:4):3);
   pb.innerHTML=`${fold('이 표에서 할 일',`<p class="lead">각 문장의 <b>s/e</b>(한 번 실행할 때 단계 수)와 <b>빈도</b>(실행 횟수)를 적고, <b>총 단계 = s/e × 빈도</b>를 채운 뒤 모두 더해 <b>Total</b>과 <b>Big-O</b>를 적는다. 식은 <code>n+1</code>, <code>1+n</code>, <code>n(n+1)</code>, <code>n^2+n</code>, <code>rows*cols</code>, <code>log n</code>처럼 아무 꼴로 적어도 같은 식이면 정답.</p>`,{cls:'mini'})}
-  <div class="chips scroll">${BIGO.TABLES.map((x,i)=>`<button class="chip${i===ti?' on':''}" data-k="${i}"><b>${i+1}</b> ${esc(x.title)}</button>`).join('')}</div>
-  <p class="note">${esc(t.src)}</p>
+  <div class="bo-groups">${['슬라이드 예제','연습','헷갈리는 연습 ★'].map((g,lv)=>`<div class="bo-grp"><span class="bo-gl${lv===2?' hard':''}">${g}</span><div class="chips">${BIGO.TABLES.map((x,i)=>x.lv!==lv?'':`<button class="chip sm${i===ti?' on':''}${done.has(i)?' done':''}" data-k="${i}"><b>${i+1}</b> ${esc(x.title)}</button>`).join('')}</div></div>`).join('')}</div>
+  <p class="note">${esc(t.src)}</p>${t.hint?`<details class="bo-hint"><summary>힌트 — 헷갈리는 곳</summary><p>${esc(t.hint)}</p></details>`:''}
   <div class="tools"><button class="btn pri" id="ck">채점</button><button class="btn" id="sh">정답 보기</button><button class="btn" id="rs">비우기</button>
-   <span class="bo-run">직접 세어 보기: ${t.vars.map(v=>`<label class="ctl">${v} <input type="number" class="bo-v" data-v="${v}" min="${t.id==='half'?1:0}" max="${t.id==='half'?1024:12}" value="${dflt[v]}"></label>`).join('')}<button class="btn" id="rn">실행해서 세기</button></span></div>
+   <span class="bo-run">직접 세어 보기: ${t.vars.map(v=>`<label class="ctl">${v} <input type="number" class="bo-v" data-v="${v}" min="${t.cond==='pow2'?1:t.min||0}" max="${t.cond==='pow2'?1024:12}" value="${dflt[v]}"></label>`).join('')}<button class="btn" id="rn">실행해서 세기</button></span></div>
   <p class="score" id="sc" aria-live="polite">칸을 채우고 채점. Enter = 다음 칸.</p>
   <div class="scroll tw"><table class="tt bo-st"><thead><tr><th>문장</th><th>s/e</th><th>빈도</th><th>총 단계</th><th class="bo-real" id="rh">실제 횟수</th></tr></thead><tbody>
-  ${t.rows.map((r,i)=>`<tr><td><code class="bo-code">${hl(r[0])}</code></td>${[1,2,3].map(c=>r[4]?`<td class="bo-fix">0</td>`:`<td>${boIn('bo-s',`data-i="${i}" data-c="${c}" aria-label="${esc(r[0].trim())} ${['','s/e','빈도','총 단계'][c]}"`,c===1?4:Math.max(9,ans(i,c).length+3))}</td>`).join('')}<td class="bo-real" data-real="${i}"></td></tr>`).join('')}
+  ${t.rows.map((r,i)=>`<tr><td><code class="bo-code">${hl(r[0])}</code></td>${[1,2,3].map(c=>r[4]?`<td class="bo-fix">0</td>`:`<td>${boIn('bo-s',`data-i="${i}" data-c="${c}" aria-label="${esc(r[0].trim())} ${['','s/e','빈도','총 단계'][c]}"`,Math.max(c===1?4:9,ans(i,c).length+3))}</td>`).join('')}<td class="bo-real" data-real="${i}"></td></tr>`).join('')}
   <tr class="bo-tot"><td>Total</td><td></td><td></td><td>${boIn('bo-s','data-x="total" aria-label="Total"',Math.max(14,(sh.total||boPretty(t.total)).length+4))}</td><td class="bo-real" data-real="T"></td></tr>
   <tr class="bo-tot"><td>Big-O</td><td></td><td></td><td><span class="bo-o">O(${boIn('bo-s','data-x="big" aria-label="Big-O"',11)})</span></td><td class="bo-real"></td></tr></tbody></table></div>
   <div class="bo-why" id="why" hidden><p class="eyebrow">풀이</p><p>${esc(t.note)}</p></div>`;
@@ -749,12 +750,12 @@ function boSteps(pb){let ti=0;const typed={};
      if(!ok&&c===3){const se=$(`input[data-i="${i}"][data-c="1"]`,pb),fq=$(`input[data-i="${i}"][data-c="2"]`,pb);if(se&&fq&&BIGO.same(inp.value,`(${se.value})*(${fq.value})`,t.dom))prod++}}
     if(boMark(inp,ok))g++});
    $('#sc',pb).innerHTML=`${g} / ${tot} 칸 정답${g===tot?' — 전부 맞았다!':''}${prod?` <span class="bad">· 총 단계 ${prod}칸은 내 s/e × 빈도와는 맞는데, s/e나 빈도가 틀렸다.</span>`:''}`;
-   if(g===tot)$('#why',pb).hidden=false};
+   if(g===tot){$('#why',pb).hidden=false;done.add(ti);const ch=$(`.chip[data-k="${ti}"]`,pb);if(ch)ch.classList.add('done')}};
   $('#sh',pb).onclick=()=>{$$('input.bo-s',pb).forEach(inp=>{inp.value=inp.dataset.x==='total'?(sh.total||boPretty(t.total)):inp.dataset.x==='big'?(sh.big||boPretty(t.big)):ans(+inp.dataset.i,+inp.dataset.c);inp.className=inp.className.replace(/\b(ok|no)\b/g,'')+' shown'});$('#why',pb).hidden=false;$('#sc',pb).textContent='정답을 채웠다. "비우기"로 다시 풀 수 있다.'};
   $('#rs',pb).onclick=()=>{typed[ti]={};build()};
-  $('#rn',pb).onclick=()=>{const v={};let bad='';$$('.bo-v',pb).forEach(i=>{let x=Math.round(+i.value||0);x=Math.max(+i.min,Math.min(+i.max,x));if(t.id==='half'&&(x&(x-1)))bad='n은 2의 거듭제곱(1, 2, 4, 8 …)만 넣는다. ';i.value=x;v[i.dataset.v]=x});
+  $('#rn',pb).onclick=()=>{const v={};let bad='';$$('.bo-v',pb).forEach(i=>{let x=Math.round(+i.value||0);x=Math.max(+i.min,Math.min(+i.max,x));if(t.cond==='pow2'&&(x&(x-1)))bad='n은 2의 거듭제곱(1, 2, 4, 8 …)만 넣는다. ';if(t.cond==='even'&&x%2)bad='n은 짝수만 넣는다. ';i.value=x;v[i.dataset.v]=x});
    if(bad){$('#sc',pb).textContent=bad;return}
-   const c=t.count(v),T=t.rows.reduce((s,r,i)=>s+(+r[1])*c[i],0);$('#rh',pb).textContent=`실제 (${t.vars.map(x=>x+' = '+v[x]).join(', ')})`;
+   const c=t.count(v),T=t.rows.reduce((s,r,i)=>s+BIGO.parse(String(r[1]))(v)*c[i],0);$('#rh',pb).textContent=`실제 (${t.vars.map(x=>x+' = '+v[x]).join(', ')})`;
    $$('[data-real]',pb).forEach(td=>{const i=td.dataset.real;td.textContent=i==='T'?`${T} 단계`:t.rows[+i][4]||t.rows[+i][1]==='0'?'—':`${c[+i]}번`});pb.querySelector('.bo-st').classList.add('bo-on');
    $('#sc',pb).textContent=`${t.vars.map(x=>x+' = '+v[x]).join(', ')} 로 코드를 실제로 돌려 센 횟수를 오른쪽 열에 적었다. 내 빈도 식에 이 값을 넣어 같은지 확인해 보자.`}}
  build()}

@@ -13,7 +13,10 @@ for(const t of B.TABLES){
  chk(B.same(t.total,t.rows.map(r=>`(${r[3]})`).join('+'),t.dom),`${t.id}: Total ${t.total} ≠ 행 합`);
  for(const v of pts){const c=t.count(v);
   t.rows.forEach((r,i)=>{const f=B.parse(String(r[2]));const want=+r[1]===0?0:f(v);chk(Math.abs(want-c[i])<1e-9,`${t.id} ${JSON.stringify(v)} ${i}행 "${r[0].trim()}": 표 빈도 ${want}, 실제 ${c[i]}`)});
-  const tot=t.rows.reduce((s,r,i)=>s+(+r[1])*c[i],0);chk(Math.abs(B.parse(t.total)(v)-tot)<1e-9,`${t.id} ${JSON.stringify(v)}: Total`)}
+  const tot=t.rows.reduce((s,r,i)=>s+B.parse(String(r[1]))(v)*c[i],0);chk(Math.abs(B.parse(t.total)(v)-tot)<1e-9,`${t.id} ${JSON.stringify(v)}: Total`)}
+ // 함수 호출 줄: s/e = 불린 함수의 실제 단계 수
+ t.rows.forEach((r,i)=>{if(!r[5])return;const callee=B.TABLES.find(x=>x.id===r[5]);chk(B.same(String(r[1]),callee.total,t.dom),`${t.id} ${i}행: s/e ${r[1]} ≠ ${r[5]} Total`);
+  for(const v of pts){const cc=callee.count(v);const real=callee.rows.reduce((s,q,k)=>s+B.parse(String(q[1]))(v)*cc[k],0);chk(Math.abs(B.parse(String(r[1]))(v)-real)<1e-9,`${t.id} ${JSON.stringify(v)}: 호출 s/e ${r[1]} vs 실제 ${real}`)}});
  // Big-O: 큰 n에서 Total / g 가 상수로 수렴
  const g=B.parse(t.big.replace('logn','log n'));const big=t.vars.length===2?[{rows:1e3,cols:1e3},{rows:1e6,cols:1e6}]:[{n:2**10},{n:2**20}];
  const r1=B.parse(t.total)(big[0])/g(big[0]),r2=B.parse(t.total)(big[1])/g(big[1]);chk(r1>0.5&&r2>0.5&&r2<10&&Math.abs(r1-r2)/r2<0.2,`${t.id}: Big-O ${t.big} 이 Total ${t.total} 과 안 맞음 (${r1}, ${r2})`);
@@ -22,7 +25,7 @@ for(const t of B.TABLES){
 /* 2. 실제 C++ 실행 횟수 */
 const gxx=process.argv[2];
 if(gxx){const src=`#include <cstdio>
-long long C[8];void Z(){for(int i=0;i<8;i++)C[i]=0;}void P(const char*id,int a,int b){printf("%s %d %d",id,a,b);for(int i=0;i<8;i++)printf(" %lld",C[i]);printf("\\n");}
+long long C[12];void Z(){for(int i=0;i<12;i++)C[i]=0;}void P(const char*id,int a,int b){printf("%s %d %d",id,a,b);for(int i=0;i<12;i++)printf(" %lld",C[i]);printf("\\n");}
 float sum(float list[], int n){float tempsum=0;C[2]++;int i;for(i=0;(C[4]++,i<n);i++){C[5]++;tempsum+=list[i];}C[6]++;return tempsum;}
 float rsum(float list[], int n){C[2]++;if(n){C[3]++;return rsum(list,n-1)+list[n-1];}C[4]++;return list[0];}
 int a[8][8],b[8][8],c[8][8];
@@ -30,7 +33,23 @@ void add(int rows,int cols){int i,j;for(i=0;(C[3]++,i<rows);i++)for(j=0;(C[4]++,
 int sumC(int n){int s=0;C[2]++;for(int i=1;(C[3]++,i<=n);i++)for(int j=1;(C[4]++,j<=n);j++){C[5]++;s=s+1;}C[6]++;return s;}
 int tri(int n){int cnt=0;C[2]++;for(int i=0;(C[3]++,i<n);i++)for(int j=0;(C[4]++,j<i);j++){C[5]++;cnt++;}C[6]++;return cnt;}
 int halves(int n){int k=0;C[2]++;for(int i=1;(C[3]++,i<n);i*=2){C[4]++;k++;}C[5]++;return k;}
-int main(){float L[16]={0};
+int f1(int n){int s=0;C[2]++;for(int i=1;(C[3]++,i<n);i++){C[4]++;s+=i;}C[5]++;return s;}
+int g2(int n){int s=0;C[2]++;for(int i=0;(C[3]++,i<n);i+=2){C[4]++;s+=i;}C[5]++;return s;}
+int h3(int n){int e=0;C[2]++;int o=0;C[3]++;for(int i=0;(C[4]++,i<n);i++){C[5]++;if(i%2==0){C[6]++;e++;}else{C[8]++;o++;}}C[9]++;return e+o*0;}
+int srch(int a[],int n,int x){for(int i=0;(C[2]++,i<n);i++){C[3]++;if(a[i]==x){C[4]++;return i;}}C[5]++;return -1;}
+int dw(int n){int i=0;C[2]++;do{C[4]++;i++;}while(C[5]++,i<n);C[6]++;return i;}
+int halve(int n){int k=0;C[2]++;while(C[3]++,n>1){C[4]++;n=n/2;C[5]++;k++;}C[7]++;return k;}
+int upper(int n){int c=0;C[2]++;for(int i=0;(C[3]++,i<n);i++)for(int j=i;(C[4]++,j<n);j++){C[5]++;c++;}C[6]++;return c;}
+int ma[8][8],mb[8][8],mc[8][8];
+void mult(int n){for(int i=0;(C[2]++,i<n);i++)for(int j=0;(C[3]++,j<n);j++){C[4]++;mc[i][j]=0;for(int k=0;(C[5]++,k<n);k++){C[6]++;mc[i][j]+=ma[i][k]*mb[k][j];}}}
+float avg(float list[],int n){C[2]++;float s=sum(list,n);C[3]++;return s/n;}
+int fact(int n){C[2]++;if(n<=1){C[3]++;return 1;}C[4]++;return n*fact(n-1);}
+int main(){float L[16]={0};int A[16];for(int i=0;i<16;i++)A[i]=i;
+ for(int n=1;n<=8;n++){Z();f1(n);P("for1",n,0);Z();dw(n);P("dw",n,0);Z();fact(n);P("fact",n,0);}
+ for(int n=0;n<=10;n+=2){Z();g2(n);P("step2",n,0);Z();h3(n);P("evens",n,0);}
+ for(int n=0;n<=7;n++){Z();srch(A,n,-5);P("search",n,0);Z();upper(n);P("upper",n,0);}
+ for(int n=0;n<=6;n++){Z();mult(n);P("mult",n,0);}
+ for(int n=1;n<=128;n*=2){Z();halve(n);P("halve",n,0);}
  for(int n=0;n<=7;n++){Z();sum(L,n);P("sum",n,0);Z();rsum(L,n);P("rsum",n,0);Z();sumC(n);P("sumc",n,0);Z();tri(n);P("tri",n,0);}
  for(int r=0;r<=4;r++)for(int q=0;q<=4;q++){Z();add(r,q);P("add",r,q);}
  for(int n=1;n<=128;n*=2){Z();halves(n);P("half",n,0);}
