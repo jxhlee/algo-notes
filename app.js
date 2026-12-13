@@ -472,7 +472,8 @@ function structure(pb,p){const L=linesOf(p),id=Object.keys(P).find(k=>P[k]===p),
  const vdesc=n=>GV[n.id]||n.d||'';const vars=p.nodes.filter(n=>n.L!==2);
  const used=nid=>p.flow.map((f,i)=>f[0].split(',').includes(nid)?i:-1).filter(i=>i>=0);
  const lp=g.loop;
- const card=(f,i)=>{const ns=f[0].split(',').map(x=>nodeBy[x]).filter(Boolean);const hs=[...matchSet(L,f[1])].sort((a,b)=>a-b).slice(0,5);const title=GS[i]?GS[i][0]:f[2];
+ const stepSet=i=>p.fl&&p.fl[i]?new Set(p.fl[i].map(n=>n-1)):matchSet(L,p.flow[i][1]);
+ const card=(f,i)=>{const ns=f[0].split(',').map(x=>nodeBy[x]).filter(Boolean);const hs=[...stepSet(i)].sort((a,b)=>a-b).slice(0,7);const title=GS[i]?GS[i][0]:f[2];
   return`<article class="fcard" data-s="${i}" tabindex="0" role="button" aria-label="${i+1}단계 ${esc(title)}"><div class="fc-h"><b class="fc-n">${i+1}</b><h4>${esc(title)}</h4></div>
   <p class="fc-what">${esc(f[2])}</p>${GS[i]&&GS[i][1]?`<p class="fc-why"><span>왜?</span> ${esc(GS[i][1])}</p>`:''}
   <div class="fc-vars">${ns.map(n=>`<button type="button" class="vchip L${n.L}" data-v="${n.id}">${esc(n.l)}</button>`).join('')}</div>
@@ -492,7 +493,7 @@ function structure(pb,p){const L=linesOf(p),id=Object.keys(P).find(k=>P[k]===p),
   else{title=`${st.step+1}단계 · ${GS[st.step]?GS[st.step][0]:''}`;text=f[2]+(GS[st.step]&&GS[st.step][1]?`\n왜? ${GS[st.step][1]}`:'')}
   $('#fs').textContent=st.v?`변수 "${nodeBy[st.v].l}" 선택 중 — ← → 로 단계 보기로 돌아간다`:`${st.step+1} / ${p.flow.length} · ${GS[st.step]?GS[st.step][0]:f[2]}`;
   const si=$('#si');si.innerHTML=`<p class="eyebrow">${esc(title)}</p><p class="stext">${esc(text).replace(/\n/g,'<br>')}</p>`;if(!RM)si.animate([{opacity:0},{opacity:1}],{duration:220});
-  const hs=matchSet(L,pats);$$('#sc .cl').forEach(d=>d.classList.toggle('hi',hs.has(+d.dataset.i)));const fl=$('#sc .cl.hi');if(fl){const sc=$('#sc');sc.scrollTo({top:Math.max(0,fl.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-60),behavior:RM?'auto':'smooth'})}
+  const hs=st.v?matchSet(L,pats):stepSet(st.step);$$('#sc .cl').forEach(d=>d.classList.toggle('hi',hs.has(+d.dataset.i)));const fl=$('#sc .cl.hi');if(fl){const sc=$('#sc');sc.scrollTo({top:Math.max(0,fl.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-60),behavior:RM?'auto':'smooth'})}
   if(G){const actN=new Set(),actE=[];if(st.v){actN.add(st.v);p.edges.forEach((e,i)=>{if(e[0]===st.v||e[1]===st.v){actE.push(i);actN.add(e[0]);actN.add(e[1])}})}else{f[0].split(',').forEach(x=>actN.add(x));p.edges.forEach((e,i)=>{if(actN.has(e[0])&&actN.has(e[1]))actE.push(i)})}G.setActive([...actN],actE,st.v)}
   if(!st.v&&st.view==='flow'){const c=$(`.fcard[data-s="${st.step}"]`,pb);if(c&&auto){const r=c.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight)c.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'})}}}
  const go=d=>{st.v=null;st.step=(st.step+d+p.flow.length)%p.flow.length;upd()};
